@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>元旦晚会互动游戏大厅</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312141a' stroke='%23d9b24c' stroke-width='4'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%23f5d78e'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 全屏轻量 2D Canvas 粒子/星空层 -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- 边缘红色危险警示光晕（仅动画 opacity） -->
+  <div id="edge-danger" aria-hidden="true">
+    <div class="edge-bar edge-top"></div>
+    <div class="edge-bar edge-bottom"></div>
+    <div class="edge-bar edge-left"></div>
+    <div class="edge-bar edge-right"></div>
+  </div>
+
+  <!-- 主舞台 -->
+  <main id="app-stage">
+    <!-- ========== 大厅首页 ========== -->
+    <section id="view-lobby" aria-label="游戏大厅首页">
+      <header class="lobby-header">
+        <svg class="lobby-ornament" viewBox="0 0 340 18" fill="none" aria-hidden="true">
+          <line x1="0" y1="9" x2="138" y2="9" stroke="#d9b24c" stroke-width="1.5" stroke-opacity="0.65" />
+          <polygon points="170,1 180,9 170,17 160,9" fill="#f5d78e" />
+          <circle cx="148" cy="9" r="2.5" fill="#d9b24c" />
+          <circle cx="192" cy="9" r="2.5" fill="#d9b24c" />
+          <line x1="202" y1="9" x2="340" y2="9" stroke="#d9b24c" stroke-width="1.5" stroke-opacity="0.65" />
+        </svg>
+        <h1 class="lobby-title">2027 元旦狂欢夜 · 互动游戏大厅</h1>
+        <p class="lobby-subtitle">全班一起玩 · 触控大屏对决 · 三合一荣耀抽卡开箱</p>
+      </header>
+
+      <div class="lobby-grid" role="list">
+        <!-- 1. 数字炸弹 -->
+        <button class="game-card" data-route="number-bomb" style="--card-accent: #ff5e62;" role="listitem">
+          <svg class="card-corners" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,12 L0,0 L12,0 M88,0 L100,0 L100,12 M100,88 L100,100 L88,100 M12,100 L0,100 L0,88" fill="none" stroke="#f5d78e" stroke-opacity="0.45" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div>
+            <div class="card-top">
+              <div class="card-icon-wrap">
+                <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <circle cx="22" cy="28" r="14" stroke="#ff5e62" stroke-width="3" fill="rgba(255,94,98,0.16)" />
+                  <path d="M29 15 L34 9 C37 6 42 7 42 12" stroke="#f5d78e" stroke-width="3" stroke-linecap="round" />
+                  <circle cx="42" cy="12" r="3.5" fill="#ffcc33" />
+                  <text x="22" y="34" text-anchor="middle" fill="#fff" font-size="14" font-weight="900">99</text>
+                </svg>
+              </div>
+              <span class="card-tag">破冰暖场</span>
+            </div>
+            <h2 class="card-title">数字炸弹</h2>
+            <p class="card-desc">1~100 范围极速压缩，引信越短心跳越炸，踩雷直接接受挑战！</p>
+          </div>
+          <span class="card-enter">点击开局 ➔</span>
+        </button>
+
+        <!-- 2. 极限反应对抗 -->
+        <button class="game-card" data-route="reaction-duel" style="--card-accent: #4aa3ff;" role="listitem">
+          <svg class="card-corners" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,12 L0,0 L12,0 M88,0 L100,0 L100,12 M100,88 L100,100 L88,100 M12,100 L0,100 L0,88" fill="none" stroke="#f5d78e" stroke-opacity="0.45" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div>
+            <div class="card-top">
+              <div class="card-icon-wrap">
+                <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M27 5 L11 27 H23 L20 43 L37 21 H25 L27 5 Z" stroke="#4aa3ff" stroke-width="3" fill="rgba(74,163,255,0.22)" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <span class="card-tag">双人多点触控</span>
+            </div>
+            <h2 class="card-title">极限反应对抗</h2>
+            <p class="card-desc">BO3 / BO5 同屏左右对决：色彩反选、能量拔河、舒尔特方格。</p>
+          </div>
+          <span class="card-enter">点击开局 ➔</span>
+        </button>
+
+        <!-- 3. 你画我猜 & 盲画接力 -->
+        <button class="game-card" data-route="draw-guess" style="--card-accent: #f5d78e;" role="listitem">
+          <svg class="card-corners" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,12 L0,0 L12,0 M88,0 L100,0 L100,12 M100,88 L100,100 L88,100 M12,100 L0,100 L0,88" fill="none" stroke="#f5d78e" stroke-opacity="0.45" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div>
+            <div class="card-top">
+              <div class="card-icon-wrap">
+                <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M10 38 L14 26 L32 8 L40 16 L22 34 L10 38 Z" stroke="#f5d78e" stroke-width="3" fill="rgba(245,215,142,0.18)" stroke-linejoin="round" />
+                  <line x1="28" y1="12" x2="36" y2="20" stroke="#fff3c7" stroke-width="2.5" />
+                </svg>
+              </div>
+              <span class="card-tag">全场笑点担当</span>
+            </div>
+            <h2 class="card-title">你画我猜 &amp; 盲画接力</h2>
+            <p class="card-desc">3 栏接力只露 10% 衔接边，揭幕拉开挡板并支持多倍速绘画回放！</p>
+          </div>
+          <span class="card-enter">点击开局 ➔</span>
+        </button>
+
+        <!-- 4. 拆弹传话 -->
+        <button class="game-card" data-route="bomb-pass" style="--card-accent: #ff9f43;" role="listitem">
+          <svg class="card-corners" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,12 L0,0 L12,0 M88,0 L100,0 L100,12 M100,88 L100,100 L88,100 M12,100 L0,100 L0,88" fill="none" stroke="#f5d78e" stroke-opacity="0.45" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div>
+            <div class="card-top">
+              <div class="card-icon-wrap">
+                <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <path d="M6 25 H14 L19 13 L25 35 L31 19 L34 25 H42" stroke="#ff9f43" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <span class="card-tag">全班传球</span>
+            </div>
+            <h2 class="card-title">拆弹传话</h2>
+            <p class="card-desc">随机隐藏 15~45 秒定时炸弹，绝不显示数字倒计时，全凭越来越急的心跳声传遍全场！</p>
+          </div>
+          <span class="card-enter">点击开局 ➔</span>
+        </button>
+
+        <!-- 5. 你比我猜 / 触控抢答 -->
+        <button class="game-card" data-route="charades-buzzer" style="--card-accent: #2ed573;" role="listitem">
+          <svg class="card-corners" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,12 L0,0 L12,0 M88,0 L100,0 L100,12 M100,88 L100,100 L88,100 M12,100 L0,100 L0,88" fill="none" stroke="#f5d78e" stroke-opacity="0.45" stroke-width="1.4" vector-effect="non-scaling-stroke" />
+          </svg>
+          <div>
+            <div class="card-top">
+              <div class="card-icon-wrap">
+                <svg width="38" height="38" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                  <rect x="8" y="26" width="32" height="11" rx="4" stroke="#2ed573" stroke-width="3" fill="rgba(46,213,115,0.16)" />
+                  <path d="M13 26 C13 15 35 15 35 26" stroke="#2ed573" stroke-width="3" fill="rgba(46,213,115,0.28)" />
+                  <line x1="24" y1="9" x2="24" y2="14" stroke="#f5d78e" stroke-width="3" stroke-linecap="round" />
+                </svg>
+              </div>
+              <span class="card-tag">随时补位</span>
+            </div>
+            <h2 class="card-title">你比我猜 / 触控抢答</h2>
+            <p class="card-desc">超大字高对比比划词牌 + 2/4 人毫秒锁死触控抢答器，彻底杜绝谁先举手扯皮！</p>
+          </div>
+          <span class="card-enter">点击开局 ➔</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ========== 游戏 / 抽奖动态视图 ========== -->
+    <section id="view-module" class="hidden" aria-live="polite"></section>
+  </main>
+
+  <!-- 左下角主持人控制按钮（大厅可见） -->
+  <button id="btn-host-drawer" class="corner-host-btn" type="button" aria-label="主持人控制">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" />
+      <path d="M12 2v3M12 19v3M4.93 4.93l2.12 2.12M16.95 16.95l2.12 2.12M2 12h3M19 12h3M4.93 19.07l2.12-2.12M16.95 7.05l2.12-2.12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+    <span>场控</span>
+  </button>
+
+  <!-- 大厅底部状态信息 -->
+  <div id="lobby-status" class="lobby-status-bar">
+    <span id="status-stock">奖池加载中…</span>
+    <span id="status-mode">快捷键：Esc 回大厅 · F9 热重载词库/奖池 · F11 全屏</span>
+  </div>
+
+  <!-- 左上角低调返回大厅按钮（进入子模块后显示） -->
+  <button id="btn-back-lobby" class="corner-back-btn hidden" type="button" aria-label="返回大厅">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+    <span>返回大厅</span>
+  </button>
+
+  <!-- 右下角常驻发光「荣耀开奖」按钮 -->
+  <button id="btn-open-lottery" class="corner-lottery-fab" type="button">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z" fill="#1c1300" />
+    </svg>
+    <span>荣耀开奖</span>
+  </button>
+
+  <!-- 主持人场控抽屉弹窗 -->
+  <div id="host-drawer" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="主持人场控台">
+    <div class="modal-card wide" style="text-align:left;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h2 class="modal-title" style="font-size:1.85rem;">主持人场控与热重载</h2>
+        <button id="btn-close-host" class="pill-btn" type="button">关闭</button>
+      </div>
+      <div class="host-info" id="host-config-path">配置目录：检测中…</div>
+      <div class="vol-row">
+        <button id="btn-host-mute" class="pill-btn" type="button">音效：开</button>
+        <span style="color:var(--text-muted);font-weight:700;">主音量</span>
+        <input id="host-vol-slider" type="range" min="0" max="100" value="82" />
+        <span id="host-vol-val" class="tabular" style="min-width:44px;text-align:right;font-weight:700;">82%</span>
+      </div>
+      <div class="host-grid">
+        <button id="btn-host-reload" class="btn-gold" type="button">热重载 config/ 配置 (F9)</button>
+        <button id="btn-host-fullscreen" class="btn-outline" type="button">切换无边框全屏 (F11)</button>
+        <button id="btn-host-goto-lottery" class="btn-outline" type="button">进入抽奖 / 查看奖池</button>
+        <button id="btn-host-reset-history" class="btn-danger" type="button">清空测试中奖记录</button>
+      </div>
+      <div class="host-info" id="host-summary-stats">词库与奖池统计加载中…</div>
+    </div>
+  </div>
+
+  <!-- Toast 轻提示 -->
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 按顺序加载纯原生脚本（零打包器、零 CDN） -->
+  <script src="audio.js" defer></script>
+  <script src="fx.js" defer></script>
+  <script src="games/number-bomb.js" defer></script>
+  <script src="games/reaction-duel.js" defer></script>
+  <script src="games/draw-guess.js" defer></script>
+  <script src="games/bomb-pass.js" defer></script>
+  <script src="games/charades-buzzer.js" defer></script>
+  <script src="lottery.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>
