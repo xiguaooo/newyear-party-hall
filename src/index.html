@@ -3,42 +3,77 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>2027 元旦联欢会 · 互动游园大厅</title>
+  <title>2027 元旦联欢会 · 国潮晚会大屏</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237e1717' stroke='%23d9a63c' stroke-width='4'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='36' font-weight='900' fill='%23fae09b'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <div class="theater-bg" aria-hidden="true">
+    <div class="spotlight spotlight-1"></div>
+    <div class="spotlight spotlight-2"></div>
+    <div class="spotlight spotlight-3"></div>
+    <div class="spotlight spotlight-4"></div>
+    <div class="vignette"></div>
+  </div>
+
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
 
   <div class="decor-layer" aria-hidden="true">
     <svg class="lantern lantern-left" viewBox="0 0 120 190">
-      <line x1="60" y1="0" x2="60" y2="34" stroke="#d9a63c" stroke-width="3" />
-      <ellipse cx="60" cy="86" rx="46" ry="52" fill="#c82828" stroke="#fae09b" stroke-width="4" />
-      <path d="M22 68 Q60 86 98 68 M22 104 Q60 86 98 104" fill="none" stroke="#fae09b" stroke-width="2" opacity="0.65" />
-      <rect x="42" y="30" width="36" height="10" rx="4" fill="#d9a63c" />
-      <rect x="42" y="132" width="36" height="10" rx="4" fill="#d9a63c" />
-      <text x="60" y="100" text-anchor="middle" font-size="38" font-weight="900" fill="#fae09b">福</text>
-      <line x1="60" y1="142" x2="60" y2="176" stroke="#d9a63c" stroke-width="3" />
-      <path d="M48 176 L72 176 M52 184 L68 184" stroke="#c82828" stroke-width="4" stroke-linecap="round" />
+      <line x1="60" y1="0" x2="60" y2="34" stroke="#ffd166" stroke-width="3" />
+      <ellipse cx="60" cy="86" rx="46" ry="52" fill="#d92d20" stroke="#ffe8a3" stroke-width="4" />
+      <path d="M22 68 Q60 86 98 68 M22 104 Q60 86 98 104" fill="none" stroke="#ffe8a3" stroke-width="2" opacity="0.7" />
+      <rect x="42" y="30" width="36" height="10" rx="4" fill="#e5a93c" />
+      <rect x="42" y="132" width="36" height="10" rx="4" fill="#e5a93c" />
+      <text x="60" y="100" text-anchor="middle" font-size="38" font-weight="900" fill="#fff1c9">福</text>
+      <line x1="60" y1="142" x2="60" y2="176" stroke="#ffd166" stroke-width="3" />
+      <path d="M48 176 L72 176 M52 184 L68 184" stroke="#ffd166" stroke-width="4" stroke-linecap="round" />
     </svg>
     <svg class="lantern lantern-right" viewBox="0 0 120 190">
-      <line x1="60" y1="0" x2="60" y2="34" stroke="#d9a63c" stroke-width="3" />
-      <ellipse cx="60" cy="86" rx="46" ry="52" fill="#a3261f" stroke="#fae09b" stroke-width="4" />
-      <path d="M22 68 Q60 86 98 68 M22 104 Q60 86 98 104" fill="none" stroke="#fae09b" stroke-width="2" opacity="0.65" />
-      <rect x="42" y="30" width="36" height="10" rx="4" fill="#d9a63c" />
-      <rect x="42" y="132" width="36" height="10" rx="4" fill="#d9a63c" />
-      <text x="60" y="100" text-anchor="middle" font-size="38" font-weight="900" fill="#fae09b">喜</text>
-      <line x1="60" y1="142" x2="60" y2="176" stroke="#d9a63c" stroke-width="3" />
-      <path d="M48 176 L72 176 M52 184 L68 184" stroke="#c82828" stroke-width="4" stroke-linecap="round" />
+      <line x1="60" y1="0" x2="60" y2="34" stroke="#ffd166" stroke-width="3" />
+      <ellipse cx="60" cy="86" rx="46" ry="52" fill="#b3261f" stroke="#ffe8a3" stroke-width="4" />
+      <path d="M22 68 Q60 86 98 68 M22 104 Q60 86 98 104" fill="none" stroke="#ffe8a3" stroke-width="2" opacity="0.7" />
+      <rect x="42" y="30" width="36" height="10" rx="4" fill="#e5a93c" />
+      <rect x="42" y="132" width="36" height="10" rx="4" fill="#e5a93c" />
+      <text x="60" y="100" text-anchor="middle" font-size="38" font-weight="900" fill="#fff1c9">喜</text>
+      <line x1="60" y1="142" x2="60" y2="176" stroke="#ffd166" stroke-width="3" />
+      <path d="M48 176 L72 176 M52 184 L68 184" stroke="#ffd166" stroke-width="4" stroke-linecap="round" />
     </svg>
     <svg class="cloud-corner cloud-tl" viewBox="0 0 180 90">
-      <path d="M0 0 H180 V18 H64 V42 H42 V64 H18 V90 H0 Z" fill="none" stroke="#d9a63c" stroke-width="3" opacity="0.55" />
-      <path d="M18 18 H142 V36 H54 V54 H36 V72 H18 Z" fill="none" stroke="#d9a63c" stroke-width="2" opacity="0.35" />
+      <path d="M0 0 H180 V18 H64 V42 H42 V64 H18 V90 H0 Z" fill="none" stroke="#ffd166" stroke-width="3" opacity="0.5" />
+      <path d="M18 18 H142 V36 H54 V54 H36 V72 H18 Z" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.3" />
     </svg>
     <svg class="cloud-corner cloud-tr" viewBox="0 0 180 90">
-      <path d="M180 0 H0 V18 H116 V42 H138 V64 H162 V90 H180 Z" fill="none" stroke="#d9a63c" stroke-width="3" opacity="0.55" />
-      <path d="M162 18 H38 V36 H126 V54 H144 V72 H162 Z" fill="none" stroke="#d9a63c" stroke-width="2" opacity="0.35" />
+      <path d="M180 0 H0 V18 H116 V42 H138 V64 H162 V90 H180 Z" fill="none" stroke="#ffd166" stroke-width="3" opacity="0.5" />
+      <path d="M162 18 H38 V36 H126 V54 H144 V72 H162 Z" fill="none" stroke="#ffd166" stroke-width="2" opacity="0.3" />
     </svg>
+  </div>
+
+  <nav id="stage-nav" class="stage-nav" aria-label="主舞台导航">
+    <button class="stage-tab active-tab" data-stage="programs" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 9l5 2.5-5 2.5z" fill="currentColor"/><path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span>节目展演</span>
+    </button>
+    <button class="stage-tab" data-stage="games" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 12h4M9 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="11" r="1" fill="currentColor"/><circle cx="18" cy="14" r="1" fill="currentColor"/></svg>
+      <span>互动游戏</span>
+    </button>
+    <button class="stage-tab" data-stage="lottery" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.4 5.2 5.6.7-4.1 3.9 1 5.7L12 15.8 7.1 18.5l1-5.7L4 8.9l5.6-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+      <span>幸运抽奖</span>
+    </button>
+  </nav>
+
+  <div id="top-actions" class="top-actions">
+    <button id="btn-top-mute" class="icon-btn" type="button" title="静音 / 取消静音" aria-label="静音切换">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
+    <button id="btn-top-fullscreen" class="icon-btn" type="button" title="全屏切换 (F11)" aria-label="全屏">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+    <button id="btn-host-drawer" class="icon-btn host" type="button" title="主持人场控" aria-label="场控">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
   </div>
 
   <div id="edge-danger" aria-hidden="true">
@@ -49,7 +84,9 @@
   </div>
 
   <main id="app-stage">
-    <section id="view-lobby" aria-label="游园大厅首页">
+    <section id="view-programs" class="view-stage" aria-label="节目展演舞台"></section>
+
+    <section id="view-lobby" class="view-stage hidden" aria-label="互动游戏大厅">
       <header class="lobby-header">
         <div class="lobby-eyebrow">2027 · 新年游园会</div>
         <h1 class="lobby-title" id="lobby-title">2027 元旦联欢会</h1>
@@ -58,55 +95,55 @@
       </header>
 
       <div class="lobby-grid" role="list">
-        <button class="game-card" data-route="number-bomb" style="--card-accent:#d92d20" type="button">
+        <button class="game-card" data-route="number-bomb" style="--card-accent:#ff5a4f" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">雷</text></svg><span class="card-tag">破冰暖场</span></div>
           <h2 class="card-title">幸运数字雷</h2>
           <p class="card-desc">区间越猜越窄，引信越跳越快，踩中幸运数字就送大家一个新年祝福。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="idiom-chain" style="--card-accent:#b47d1e" type="button">
+        <button class="game-card" data-route="idiom-chain" style="--card-accent:#f2c14e" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">令</text></svg><span class="card-tag">妙语连珠</span></div>
           <h2 class="card-title">成语飞花令</h2>
           <p class="card-desc">尾字接龙、红灯笼词墙、节奏圆环计时，看看我们班能连出多长的一条飞花令。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="draw-guess" style="--card-accent:#c82828" type="button">
+        <button class="game-card" data-route="draw-guess" style="--card-accent:#ff7a45" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">画</text></svg><span class="card-tag">全场笑点</span></div>
           <h2 class="card-title">画笔接力赛</h2>
           <p class="card-desc">三段盲画只露 10% 衔接边，揭幕拉开挡板，还能 2× / 4× / 8× 回放整场创作。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="bomb-pass" style="--card-accent:#d98d08" type="button">
+        <button class="game-card" data-route="bomb-pass" style="--card-accent:#ffb347" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">鼓</text></svg><span class="card-tag">全班传递</span></div>
           <h2 class="card-title">击鼓传福</h2>
           <p class="card-desc">鼓点藏着随机时长，不显示倒计时，鼓停时福袋在谁手里，谁就是今天的幸运星。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="quiz-show" style="--card-accent:#2b7de9" type="button">
+        <button class="game-card" data-route="quiz-show" style="--card-accent:#67b7ff" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">答</text></svg><span class="card-tag">四队闯关</span></div>
           <h2 class="card-title">元旦趣味闯关</h2>
           <p class="card-desc">分类抽题、翻牌看答案，四支队伍实时记分，看看今天的知识锦鲤是哪一队。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="emoji-guess" style="--card-accent:#8b46d9" type="button">
+        <button class="game-card" data-route="emoji-guess" style="--card-accent:#c58bff" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">猜</text></svg><span class="card-tag">脑洞大开</span></div>
           <h2 class="card-title">猜梗大挑战</h2>
           <p class="card-desc">几个 Emoji 藏着一个成语或祝福，提示可以一级一级看，答案要等全场猜完再揭晓。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="charades-buzzer" style="--card-accent:#2f8f5b" type="button">
+        <button class="game-card" data-route="charades-buzzer" style="--card-accent:#5fe0a0" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">抢</text></svg><span class="card-tag">随时补位</span></div>
           <h2 class="card-title">你比我猜 &amp; 抢答</h2>
           <p class="card-desc">超大字比划词牌，加上 2 队 / 4 队触控抢答器，谁先拍到谁先答，毫秒级公平锁定。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="would-you-rather" style="--card-accent:#a3261f" type="button">
+        <button class="game-card" data-route="would-you-rather" style="--card-accent:#ff6b7a" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">选</text></svg><span class="card-tag">默契考验</span></div>
           <h2 class="card-title">默契二选一</h2>
           <p class="card-desc">A 派朱红、B 派琥珀金，现场举手投票，比例条和百分比实时跳动，看看大家的默契值。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="blessing-wall" style="--card-accent:#d9a63c" type="button">
+        <button class="game-card" data-route="blessing-wall" style="--card-accent:#ffd166" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">愿</text></svg><span class="card-tag">温暖收尾</span></div>
           <h2 class="card-title">新年祈愿签</h2>
           <p class="card-desc">摇一支 2027 好运签，再把全班的祝福挂上灯笼墙，让每一句心愿都被温柔看见。</p>
@@ -115,19 +152,16 @@
       </div>
     </section>
 
-    <section id="view-module" class="hidden" aria-live="polite"></section>
+    <section id="view-module" class="view-stage hidden" aria-live="polite"></section>
   </main>
 
-  <button id="btn-host-drawer" class="corner-host-btn" type="button" aria-label="主持人场控">场控</button>
   <div id="lobby-status" class="lobby-status-bar">
     <span id="status-stock">奖池加载中…</span>
-    <span>快捷键：Esc 回大厅 · F9 热重载 · F11 全屏</span>
+    <span>快捷键：Esc 返回 · F9 热重载 · F11 全屏</span>
   </div>
-  <button id="btn-back-lobby" class="corner-back-btn hidden" type="button" aria-label="返回大厅">← 返回大厅</button>
-  <button id="btn-open-lottery" class="corner-lottery-fab" type="button">七合一抽奖</button>
 
   <div id="host-drawer" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="主持人场控台">
-    <div class="modal-card wide host-card">
+    <div class="modal-card wide host-card glass-modal">
       <div class="modal-head">
         <h2 class="modal-title">主持人场控台</h2>
         <button id="btn-close-host" class="pill-btn" type="button">关闭</button>
@@ -143,10 +177,12 @@
         <button id="btn-host-reload" class="btn-gold" type="button">热重载配置 (F9)</button>
         <button id="btn-host-fullscreen" class="btn-outline" type="button">切换无边框全屏 (F11)</button>
         <button id="btn-host-open-dir" class="btn-outline" type="button">打开配置目录</button>
-        <button id="btn-host-goto-lottery" class="btn-outline" type="button">进入抽奖 / 查看奖池</button>
+        <button id="btn-host-open-logs" class="btn-outline" type="button">打开日志目录</button>
+        <button id="btn-host-goto-games" class="btn-outline" type="button">进入互动游戏</button>
+        <button id="btn-host-goto-lottery" class="btn-outline" type="button">进入幸运抽奖</button>
       </div>
       <div class="host-danger-zone">
-        <label class="check-row"><input id="host-restore-stock" type="checkbox" /> 清空记录时同时把奖品库存恢复到初始值</label>
+        <label class="check-row"><input id="host-restore-stock" type="checkbox" /> 清空记录时同时恢复库存，并清零保底计数与累计抽数</label>
         <button id="btn-host-reset-history" class="btn-danger" type="button">清空测试中奖记录（自动备份）</button>
       </div>
     </div>
@@ -167,6 +203,7 @@
   <script src="offline-backend.js" defer></script>
   <script src="audio.js" defer></script>
   <script src="fx.js" defer></script>
+  <script src="programs.js" defer></script>
   <script src="games/number-bomb.js" defer></script>
   <script src="games/idiom-chain.js" defer></script>
   <script src="games/draw-guess.js" defer></script>

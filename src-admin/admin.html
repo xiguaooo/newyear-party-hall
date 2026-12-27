@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
+  <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>2027 元旦联欢会 · 老师配置管理</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237e1717' stroke='%23d9a63c' stroke-width='4'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='36' font-weight='900' fill='%23fae09b'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E" />
@@ -44,14 +44,18 @@
         <code id="config-path" class="path-text">—</code>
       </div>
       <div class="topbar-actions">
-        <button id="btn-switch-dir" class="btn btn-sm" type="button">切换目录</button>
-        <button id="btn-open-dir" class="btn btn-sm" type="button">打开目录</button>
-        <button id="btn-backup" class="btn btn-sm" type="button">立即备份</button>
-        <button id="btn-refresh" class="btn btn-sm" type="button">刷新</button>
         <button id="btn-validation" class="validation-badge is-neutral" type="button" title="点击查看校验报告">
           <span class="validation-dot" aria-hidden="true"></span>
           <span id="validation-text">校验中…</span>
         </button>
+        <button id="btn-export-bundle" class="btn btn-bundle" type="button" title="一键导出包含配置、媒体与启动脚本的 U 盘部署包">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 3v11m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          导出 U 盘部署包
+        </button>
+        <button id="btn-switch-dir" class="btn btn-sm" type="button">切换目录</button>
+        <button id="btn-open-dir" class="btn btn-sm" type="button">打开目录</button>
+        <button id="btn-backup" class="btn btn-sm" type="button">立即备份</button>
+        <button id="btn-refresh" class="btn btn-sm" type="button">刷新</button>
       </div>
     </header>
 
@@ -59,48 +63,53 @@
       <aside class="sidebar" aria-label="主导航">
         <div class="sidebar-brand">
           <div class="sidebar-title">元旦联欢会</div>
-          <div class="sidebar-subtitle">配置管理后台</div>
+          <div class="sidebar-subtitle">一屏看懂 · 两步配完</div>
         </div>
         <nav class="nav" id="main-nav">
           <button class="nav-item" type="button" data-page="overview">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-dot" data-dot="overview"></span>
             <span class="nav-label">总览与校验</span>
             <span class="nav-dirty" data-dirty-for="overview" hidden>未保存</span>
           </button>
+          <button class="nav-item" type="button" data-page="programs">
+            <span class="nav-dot" data-dot="programs"></span>
+            <span class="nav-label">节目单</span>
+            <span class="nav-dirty" data-dirty-for="programs" hidden>未保存</span>
+          </button>
           <button class="nav-item" type="button" data-page="prizes">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/><path d="M12 8v12"/><path d="M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>
+            <span class="nav-dot" data-dot="prizes"></span>
             <span class="nav-label">奖品池</span>
             <span class="nav-dirty" data-dirty-for="prizes" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="lottery">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.5"/></svg>
+            <span class="nav-dot" data-dot="lottery"></span>
             <span class="nav-label">抽奖规则与模式</span>
             <span class="nav-dirty" data-dirty-for="lottery" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="words">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M8 7h7M8 11h5"/></svg>
-            <span class="nav-label">词库与题库</span>
+            <span class="nav-dot" data-dot="words"></span>
+            <span class="nav-label">题库与词库</span>
             <span class="nav-dirty" data-dirty-for="words" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="roster">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 6a3 3 0 0 1 0 6"/><path d="M17 14a5 5 0 0 1 4 6"/></svg>
+            <span class="nav-dot" data-dot="roster"></span>
             <span class="nav-label">班级名单</span>
             <span class="nav-dirty" data-dirty-for="roster" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="records">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
-            <span class="nav-label">中奖记录与祈愿审核</span>
+            <span class="nav-dot" data-dot="records"></span>
+            <span class="nav-label">中奖与祈愿</span>
             <span class="nav-dirty" data-dirty-for="records" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="settings">
-            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
-            <span class="nav-label">全局设置与备份恢复</span>
+            <span class="nav-dot" data-dot="settings"></span>
+            <span class="nav-label">全局设置与备份</span>
             <span class="nav-dirty" data-dirty-for="settings" hidden>未保存</span>
           </button>
         </nav>
         <div class="sidebar-foot">
           <div class="sidebar-note">磁盘配置为唯一真源</div>
-          <div class="sidebar-note sidebar-note-small">保存后自动同步大屏端</div>
+          <div class="sidebar-note sidebar-note-small">保存后大屏端 3 秒内自动同步</div>
         </div>
       </aside>
       <main class="content" id="content-area">
@@ -127,5 +136,13 @@
 
   <script src="offline-backend.js"></script>
   <script src="admin.js"></script>
+  <script src="admin-overview.js"></script>
+  <script src="admin-programs.js"></script>
+  <script src="admin-prizes.js"></script>
+  <script src="admin-lottery.js"></script>
+  <script src="admin-words.js"></script>
+  <script src="admin-roster.js"></script>
+  <script src="admin-records.js"></script>
+  <script src="admin-settings.js"></script>
 </body>
 </html>

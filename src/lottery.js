@@ -19,37 +19,51 @@
     R: {
       label: "参与奖 · 小确幸",
       short: "R",
-      color: "#2b7de9",
-      sectorA: "#2b7de9",
-      sectorB: "#1f65c4",
-      particles: ["#2b7de9", "#9bd0ff", "#fff8eb"],
+      color: "#48a7ff",
+      sectorA: "#2f7de0",
+      sectorB: "#1c5dbb",
+      particles: ["#63b8ff", "#b9e4ff", "#fff7e6", "#fae09b"],
+      burstColor: "#8ed0ff",
+      burstLabel: "好运连连！",
     },
     SR: {
       label: "二等奖 · 惊喜",
       short: "SR",
-      color: "#8b46d9",
+      color: "#b57cff",
       sectorA: "#8b46d9",
-      sectorB: "#7434bd",
-      particles: ["#8b46d9", "#d9c2ff", "#fff8eb"],
+      sectorB: "#6c34b8",
+      particles: ["#c08aff", "#e2ccff", "#fff7e6", "#fae09b"],
+      burstColor: "#c79bff",
+      burstLabel: "紫气东来！",
     },
     SSR: {
       label: "一等奖 · 闪耀",
       short: "SSR",
-      color: "#d98d08",
-      sectorA: "#e2a126",
-      sectorB: "#b57306",
-      particles: ["#fae09b", "#d9a63c", "#d98d08", "#fff8eb"],
+      color: "#ffb020",
+      sectorA: "#ffb838",
+      sectorB: "#cc7d0c",
+      particles: ["#fff2c9", "#ffd166", "#ffb020", "#fff7e6"],
+      burstColor: "#ffe08a",
+      burstLabel: "金光乍现！",
     },
     UR: {
       label: "特等奖 · 鸿运",
       short: "UR",
-      color: "#d92d20",
-      sectorA: "#e2472f",
-      sectorB: "#a82017",
-      particles: ["#fae09b", "#d92d20", "#ffb38a", "#fff8eb", "#d9a63c"],
+      color: "#ff4d3d",
+      sectorA: "#f04a32",
+      sectorB: "#b32418",
+      particles: ["#fff7e6", "#ffd166", "#ff4d3d", "#ff9d5c", "#fae09b"],
+      burstColor: "#fff2c9",
+      burstLabel: "传说降临！",
     },
   };
   const RARITY_ORDER = ["R", "SR", "SSR", "UR"];
+  const BAG_SLOGANS = {
+    R: ["好运连连！", "喜气洋洋！"],
+    SR: ["紫气东来！", "惊喜乍现！"],
+    SSR: ["金光乍现！", "鸿运当头！"],
+    UR: ["传说降临！", "天降鸿运！"],
+  };
 
   function meta(rarity) {
     return RARITY[rarity] || RARITY.R;
@@ -95,8 +109,14 @@
     pendingRefresh: false,
     timers: [],
     revealTimers: [],
+    fireworkRainTimer: null,
     rafId: null,
     modalKind: null,
+    // redpack / blindbox / scratch / bag helpers
+    redpackRain: true,
+    scratchLastFlake: 0,
+    bagLastLeak: 0,
+    bagSloganShown: false,
 
     // wheel
     wheelMetrics: [],
@@ -140,6 +160,7 @@
     unmount() {
       this._stopAnim();
       this._clearRevealTimers();
+      this._stopFireworkRain();
       if (window.FX) {
         window.FX.setStarfield(false);
         window.FX.clear();
@@ -203,6 +224,31 @@
     _clearRevealTimers() {
       this.revealTimers.forEach((id) => clearTimeout(id));
       this.revealTimers = [];
+    },
+
+    _stopFireworkRain() {
+      if (this.fireworkRainTimer !== null) {
+        clearInterval(this.fireworkRainTimer);
+        this.fireworkRainTimer = null;
+      }
+    },
+
+    _startFireworkRain(rarity) {
+      this._stopFireworkRain();
+      if (!window.FX) return;
+      if (!["SR", "SSR", "UR"].includes(rarity)) return;
+      const m = meta(rarity);
+      const interval = rarity === "UR" ? 780 : rarity === "SSR" ? 1150 : 1900;
+      this.fireworkRainTimer = setInterval(() => {
+        if (!this.container || this.modalKind !== "reveal" || !window.FX) return;
+        window.FX.queueFirework(
+          0,
+          0.1 + Math.random() * 0.8,
+          0.12 + Math.random() * 0.34,
+          m.particles,
+          rarity === "UR" ? 105 : 78
+        );
+      }, interval);
     },
 
     refreshModes() {
@@ -379,28 +425,44 @@
     },
 
     _showSingleReveal(res) {
+      const esc = (s) => this.app.escapeHtml(s);
       const outcome = res.results[0];
       const prize = outcome.prize;
       const entry = outcome.entry;
       const m = meta(prize.rarity);
+      const rar = prize.rarity.toLowerCase();
       const left = (res.prizes.find((p) => p.id === prize.id) || prize).stock;
-      window.AudioEngine.playRarityReveal(prize.rarity);
-      if (window.FX) window.FX.confetti(m.particles, prize.rarity === "UR" ? 72 : 52);
+      if (window.AudioEngine) window.AudioEngine.playMegaFanfare(prize.rarity);
+      if (window.FX) {
+        if (typeof window.FX.celebrate === "function") {
+          window.FX.celebrate(prize.rarity, {
+            x: window.innerWidth / 2,
+            y: window.innerHeight * 0.42,
+            shake: prize.rarity === "UR" || prize.rarity === "SSR",
+          });
+        } else {
+          window.FX.confetti(m.particles, prize.rarity === "UR" ? 160 : 110);
+        }
+      }
+      this._startFireworkRain(prize.rarity);
       const html = `
-        <div class="lot-reveal-single rarity-${prize.rarity.toLowerCase()}">
+        <div class="lot-reveal-single rarity-${rar}">
           <div class="lot-reveal-top">
-            <span class="rarity-badge rar-${prize.rarity.toLowerCase()}">${m.short} · ${this.app.escapeHtml(m.label)}</span>
+            <span class="rarity-badge rar-${rar}">${m.short} · ${esc(m.label)}</span>
             ${entry.pity_triggered ? '<span class="pity-badge">保底祝福生效</span>' : ""}
           </div>
-          <div class="lot-reveal-card">
-            <div class="lot-reveal-shine"></div>
-            <div class="lot-reveal-group">${this.app.escapeHtml(prize.group || "幸运好礼")}</div>
-            <div class="lot-reveal-prize">${this.app.escapeHtml(prize.name)}</div>
-            <div class="lot-reveal-desc">${this.app.escapeHtml(prize.description || "")}</div>
+          <div class="lot-flip-card rarity-${rar}">
+            <div class="lot-reveal-card">
+              <div class="lot-holo-sweep"></div>
+              <div class="lot-reveal-shine"></div>
+              <div class="lot-reveal-group">${esc(prize.group || "幸运好礼")}</div>
+              <div class="lot-reveal-prize">${esc(prize.name)}</div>
+              <div class="lot-reveal-desc">${esc(prize.description || "")}</div>
+            </div>
           </div>
           <div class="lot-reveal-meta">
-            <span>${this.app.escapeHtml(res.results[0].entry.mode)}</span>
-            <span>中奖人：${this.app.escapeHtml(entry.winner_name || "现场幸运儿")}</span>
+            <span>${esc(outcome.entry.mode)}</span>
+            <span>中奖人：${esc(entry.winner_name || "现场幸运儿")}</span>
             <span class="tabular">奖品剩余 ${left} 份</span>
           </div>
           <div class="modal-actions">
@@ -414,21 +476,35 @@
     },
 
     _showBatchReveal(res) {
+      const esc = (s) => this.app.escapeHtml(s);
       const highest = res.results.reduce((best, r) => {
         return rarityRank(r.prize.rarity) > rarityRank(best) ? r.prize.rarity : best;
       }, "R");
       const hm = meta(highest);
-      window.AudioEngine.playRarityReveal(highest);
-      if (window.FX) window.FX.confetti(hm.particles, highest === "UR" ? 72 : 64);
+      if (window.AudioEngine) window.AudioEngine.playMegaFanfare(highest);
+      if (window.FX) {
+        if (typeof window.FX.celebrate === "function") {
+          window.FX.celebrate(highest, {
+            x: window.innerWidth / 2,
+            y: window.innerHeight * 0.42,
+            shake: highest === "UR" || highest === "SSR",
+          });
+        } else {
+          window.FX.confetti(hm.particles, highest === "UR" ? 160 : 120);
+        }
+        window.FX.confetti(hm.particles, highest === "UR" ? 200 : 140);
+      }
+      this._startFireworkRain(highest);
       const cards = res.results
         .map((outcome, idx) => {
           const p = outcome.prize;
           const m = meta(p.rarity);
+          const rar = String(p.rarity).toLowerCase();
           const left = (res.prizes.find((x) => x.id === p.id) || p).stock;
-          return `<div class="loot-card rarity-${p.rarity.toLowerCase()}" data-loot-idx="${idx}">
-            <div class="loot-rarity rarity-badge rar-${p.rarity.toLowerCase()}">${m.short}</div>
-            <div class="loot-name">${this.app.escapeHtml(p.name)}</div>
-            <div class="loot-group">${this.app.escapeHtml(p.group || "")}</div>
+          return `<div class="loot-card rarity-${rar}" data-loot-idx="${idx}">
+            <div class="loot-rarity rarity-badge rar-${rar}">${m.short}</div>
+            <div class="loot-name">${esc(p.name)}</div>
+            <div class="loot-group">${esc(p.group || "")}</div>
             <div class="loot-meta tabular">剩余 ${left} 份${outcome.entry.pity_triggered ? " · 保底" : ""}</div>
           </div>`;
         })
@@ -438,14 +514,16 @@
       if (res.requested > res.drawn) notices.push(`本批请求 ${res.requested} 份，实际抽出 ${res.drawn} 份`);
       const html = `
         <div class="lot-reveal-batch">
+          <div class="lot-burst-overlay" id="lot-burst-overlay" style="--burst-color:${hm.burstColor}"></div>
+          <div class="lot-burst-label" id="lot-burst-label" style="--burst-color:${hm.burstColor}">${esc(hm.burstLabel)}</div>
           <div class="lot-batch-head">
             <div>
-              <span class="rarity-badge rar-${highest.toLowerCase()}">本批最高 ${hm.short}</span>
+              <span class="rarity-badge rar-${String(highest).toLowerCase()}">本批最高 ${hm.short}</span>
               <h2 class="modal-title">连抽战利品 · 共 ${res.drawn} 份</h2>
             </div>
-            <span class="hint-text">${this.app.escapeHtml(MODE_LABELS[res.results[0].entry.mode] || res.results[0].entry.mode)}</span>
+            <span class="hint-text">${esc(MODE_LABELS[res.results[0].entry.mode] || res.results[0].entry.mode)}</span>
           </div>
-          ${notices.length ? `<div class="lot-notice">${notices.map((n) => this.app.escapeHtml(n)).join(" · ")}</div>` : ""}
+          ${notices.length ? `<div class="lot-notice">${notices.map((n) => esc(n)).join(" · ")}</div>` : ""}
           <div class="loot-grid loot-count-${res.drawn}">${cards}</div>
           <div class="modal-actions">
             <button id="lot-again" class="btn-gold" type="button">再抽一次</button>
@@ -456,14 +534,40 @@
       this._openModal(html, "reveal");
       this._bindRevealActions();
       this.container.querySelectorAll(".loot-card").forEach((card, idx) => {
-        card.style.opacity = "0";
         const id = setTimeout(() => {
           if (!this.container) return;
-          card.style.opacity = "1";
           card.classList.add("is-in");
-        }, 80 * idx);
+          const outcome = res.results[idx];
+          if (!outcome) return;
+          const rar = outcome.prize.rarity;
+          if (window.AudioEngine) window.AudioEngine.playCardFlip();
+          if (window.FX) {
+            const rect = card.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            if (rar === "UR") {
+              window.FX.firework(cx, cy, meta(rar).particles, 165);
+              window.FX.shockwave(cx, cy, "#fff2c9", 340);
+            } else if (rar === "SSR") {
+              window.FX.firework(cx, cy, meta(rar).particles, 120);
+            } else if (rar === "SR") {
+              window.FX.burst(cx, cy, meta(rar).particles, 48);
+            } else {
+              window.FX.burst(cx, cy, meta(rar).particles, 28);
+            }
+          }
+          if (rar === "UR" || rar === "SSR") {
+            if (window.AudioEngine) window.AudioEngine.playRarityReveal(rar);
+            this.app.triggerShake(rar === "UR" ? "heavy" : "light");
+          }
+        }, 680 + idx * 150);
         this.revealTimers.push(id);
       });
+      const cleanupId = setTimeout(() => {
+        this.container?.querySelector("#lot-burst-overlay")?.remove();
+        this.container?.querySelector("#lot-burst-label")?.remove();
+      }, 2000);
+      this.revealTimers.push(cleanupId);
     },
 
     _bindRevealActions() {
@@ -495,6 +599,7 @@
 
     _finishRound(again = false) {
       this._clearRevealTimers();
+      this._stopFireworkRain();
       this._hideModal();
       const mode = this.mode;
       this.modalKind = null;
@@ -639,12 +744,23 @@
       return s.length > max ? `${s.slice(0, max - 1)}…` : s;
     },
 
+    _wheelRingHtml(count = 24) {
+      let out = "";
+      for (let i = 0; i < count; i += 1) {
+        const angle = (i / count) * TAU;
+        const x = 50 + 47.6 * Math.cos(angle);
+        const y = 50 + 47.6 * Math.sin(angle);
+        out += `<span style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%;--i:${i}"></span>`;
+      }
+      return out;
+    },
+
     _wheelDraw(metrics, rotation) {
       const canvas = this.container?.querySelector("#lot-wheel-canvas");
       if (!canvas) return;
       const ctx = canvas.getContext("2d");
-      const size = 520;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const size = 560;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const pixelSize = Math.round(size * dpr);
       if (canvas.width !== pixelSize || canvas.height !== pixelSize) {
         canvas.width = pixelSize;
@@ -654,7 +770,30 @@
       ctx.clearRect(0, 0, size, size);
       const cx = size / 2;
       const cy = size / 2;
-      const radius = size / 2 - 12;
+      const radius = size / 2 - 34;
+
+      // Static outer golden rim
+      ctx.save();
+      const rim = ctx.createLinearGradient(0, 0, size, size);
+      rim.addColorStop(0, "#fff6d8");
+      rim.addColorStop(0.28, "#ffd166");
+      rim.addColorStop(0.55, "#b47a1c");
+      rim.addColorStop(0.78, "#ffe8a3");
+      rim.addColorStop(1, "#9c6514");
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 15, 0, TAU);
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 26;
+      ctx.shadowColor = "rgba(255, 190, 80, 0.8)";
+      ctx.shadowBlur = 26;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius + 2, 0, TAU);
+      ctx.strokeStyle = "rgba(58, 5, 8, 0.85)";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+      ctx.restore();
 
       ctx.save();
       ctx.translate(cx, cy);
@@ -662,49 +801,100 @@
       if (!metrics.length) {
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, TAU);
-        ctx.fillStyle = "#e5be70";
+        ctx.fillStyle = "#b4521a";
         ctx.fill();
-        ctx.fillStyle = "#784b3e";
-        ctx.font = "700 28px 'Microsoft YaHei UI', sans-serif";
+        ctx.fillStyle = "#fff1c9";
+        ctx.font = "800 30px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
         ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
         ctx.fillText("奖池待补充", 0, 10);
       } else {
         metrics.forEach((s, idx) => {
           const m = meta(s.rarity);
+          const a0 = s.start - Math.PI / 2;
+          const a1 = s.start + s.sweep - Math.PI / 2;
           ctx.beginPath();
           ctx.moveTo(0, 0);
-          ctx.arc(0, 0, radius, s.start - Math.PI / 2, s.start + s.sweep - Math.PI / 2);
+          ctx.arc(0, 0, radius, a0, a1);
           ctx.closePath();
-          ctx.fillStyle = idx % 2 === 0 ? m.sectorA : m.sectorB;
+          const base = idx % 2 === 0 ? m.sectorA : m.sectorB;
+          const grad = ctx.createRadialGradient(0, 0, 30, 0, 0, radius);
+          grad.addColorStop(0, "rgba(255, 248, 220, 0.28)");
+          grad.addColorStop(0.5, base);
+          grad.addColorStop(1, base);
+          ctx.fillStyle = grad;
           ctx.fill();
-          ctx.strokeStyle = "#fae09b";
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(255, 232, 163, 0.9)";
+          ctx.lineWidth = 2.5;
           ctx.stroke();
+          if (s.rarity === "UR" || s.rarity === "SSR") {
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, radius, a0, a1);
+            ctx.closePath();
+            ctx.clip();
+            ctx.globalAlpha = 0.18 + 0.08 * Math.sin(rotation * 2 + idx);
+            ctx.fillStyle = "#fff8e6";
+            ctx.fill();
+            ctx.restore();
+          }
 
           ctx.save();
           ctx.rotate(s.center - Math.PI / 2);
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+          ctx.shadowBlur = 6;
           ctx.fillStyle = "#fff8eb";
-          ctx.font = `800 ${s.sweep < 0.28 ? 13 : 16}px 'Microsoft YaHei UI', 'PingFang SC', sans-serif`;
-          ctx.fillText(this._short(s.label, s.isGroup ? 7 : 8), radius * 0.66, 0);
+          ctx.font = `900 ${s.sweep < 0.28 ? 15 : 19}px 'Microsoft YaHei UI', 'PingFang SC', sans-serif`;
+          ctx.fillText(this._short(s.label, s.isGroup ? 8 : 9), radius * 0.63, 0);
+          ctx.shadowBlur = 0;
+          ctx.font = "800 12px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
+          ctx.fillStyle = "rgba(255, 241, 201, 0.82)";
+          ctx.fillText(m.short, radius * 0.83, 0);
           ctx.restore();
         });
+        // Gold separators + outer pearls
+        for (let i = 0; i < metrics.length; i += 1) {
+          const a = metrics[i].start - Math.PI / 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * radius, Math.sin(a) * radius);
+          ctx.strokeStyle = "rgba(255, 240, 200, 0.75)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
       }
       ctx.restore();
 
+      // Center hub
+      ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, 62, 0, TAU);
-      ctx.fillStyle = "#fff8eb";
+      ctx.arc(cx, cy, 72, 0, TAU);
+      const hubGrad = ctx.createRadialGradient(cx - 16, cy - 20, 8, cx, cy, 76);
+      hubGrad.addColorStop(0, "#fffbe8");
+      hubGrad.addColorStop(0.55, "#ffd166");
+      hubGrad.addColorStop(1, "#c98a20");
+      ctx.fillStyle = hubGrad;
+      ctx.shadowColor = "rgba(255, 200, 90, 0.85)";
+      ctx.shadowBlur = 24;
       ctx.fill();
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = "#d9a63c";
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = "#fff6da";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 61, 0, TAU);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#a8551a";
       ctx.stroke();
       ctx.fillStyle = "#a3261f";
-      ctx.font = "900 46px 'Microsoft YaHei UI', sans-serif";
+      ctx.font = "900 52px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("福", cx, cy + 3);
+      ctx.fillText("福", cx, cy + 4);
+      ctx.restore();
     },
 
     _mountWheel(body) {
@@ -713,15 +903,16 @@
       body.innerHTML = `
         <div class="lot-wheel-layout">
           <div class="paper-card lot-wheel-card">
-            <div class="lot-wheel-stage">
+            <div class="lot-wheel-stage" id="lot-wheel-stage">
               <div class="lot-wheel-pointer" aria-hidden="true"></div>
               <canvas id="lot-wheel-canvas" class="lot-wheel-canvas" aria-label="幸运大转盘"></canvas>
+              <div class="lot-wheel-ring" aria-hidden="true">${this._wheelRingHtml(24)}</div>
             </div>
             <div class="hint-text">扇区按当前可用奖品权重绘制；超过 12 项时按稀有度合并展示。</div>
           </div>
           <div class="paper-card lot-side-card">
             <h3>幸运大转盘</h3>
-            <p>点击“转动好运”，指针会沿着当前奖池的扇区慢慢停下。结果由后端在点击时按权重和保底规则确定，转盘只负责把好运展示出来。</p>
+            <p>点击“转动好运”，灯泡跑马灯与金色转盘会沿着当前奖池的扇区慢慢停下。结果由后端在点击时按权重和保底规则确定，转盘只负责把好运展示出来。</p>
             <div class="lot-current-batch tabular">当前档位：${this.batchSize === 1 ? "单抽" : this.batchSize === 5 ? "五连抽" : "十连抽"}</div>
             <button id="lot-wheel-btn" class="btn-gold lot-big-btn" type="button">转动好运</button>
             ${this.batchSize > 1 ? '<div class="hint-text">连抽时转盘会快速落定，随后打开本批战利品网格。</div>' : ""}
@@ -760,11 +951,13 @@
         return;
       }
       const spins = res.requested > 1 ? 3 : 6;
-      const duration = res.requested > 1 ? 1700 : 3400;
+      const duration = res.requested > 1 ? 1700 : 3600;
       const target = TAU * spins - targetMetric.center;
       const start = performance.now();
       let lastSector = -1;
       this._stopAnim();
+      const stageEl = this.container.querySelector("#lot-wheel-stage");
+      stageEl?.classList.add("is-spinning");
       const tick = (now) => {
         if (!this.container) return;
         const t = clamp((now - start) / duration, 0, 1);
@@ -788,11 +981,23 @@
         } else {
           this.rafId = null;
           this._wheelDraw(metrics, target);
+          stageEl?.classList.remove("is-spinning");
+          window.AudioEngine.playWheelStop();
+          const rect = stageEl?.getBoundingClientRect();
+          const cx = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+          const cy = rect ? rect.top + rect.height / 2 : window.innerHeight / 2;
           if (window.FX) {
-            const rect = this.container.querySelector(".lot-wheel-stage")?.getBoundingClientRect();
-            if (rect) window.FX.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, meta(first.rarity).particles, 34);
+            if (typeof window.FX.celebrate === "function") {
+              window.FX.celebrate(first.rarity, {
+                x: cx,
+                y: cy,
+                shake: res.results.length === 1 && (first.rarity === "UR" || first.rarity === "SSR"),
+              });
+            } else {
+              window.FX.burst(cx, cy, meta(first.rarity).particles, 72);
+            }
           }
-          this._later(() => this._afterResult(res), 320);
+          this._later(() => this._afterResult(res), 380);
         }
       };
       this.rafId = requestAnimationFrame(tick);
@@ -806,16 +1011,37 @@
       const envs = this.redpackOpened
         .map((result, idx) => this._redpackEnvHtml(idx, result))
         .join("");
+      const rainSpans = Array.from({ length: 18 }, (_, i) => {
+        const left = (i * 37 + 5) % 96;
+        const dur = 5.2 + (i % 5) * 0.85;
+        const delay = (i % 7) * 0.75;
+        const scale = 0.7 + (i % 4) * 0.14;
+        return `<span class="rain-packet" style="left:${left}%;animation-duration:${dur}s;animation-delay:-${delay}s;transform:scale(${scale.toFixed(2)})"></span>`;
+      }).join("");
       body.innerHTML = `
         <div class="lot-mode-head">
           <div>
-            <h3>红包福气墙</h3>
-            <div class="hint-text">点一个红包拆开好运；已拆开的红包会保留奖品角标。${this.batchSize > 1 ? `当前为${this.batchSize === 5 ? "五连" : "十连"}，会一次拆开 ${this.batchSize} 个红包。` : ""}</div>
+            <h3>红包福气墙 · 满屏红包雨</h3>
+            <div class="hint-text">点一个红金福气红包拆开好运；已拆开的红包会保留奖品角标。${this.batchSize > 1 ? `当前为${this.batchSize === 5 ? "五连" : "十连"}，会一次拆开 ${this.batchSize} 个红包。` : ""}</div>
           </div>
-          <button id="lot-redpack-refill" class="pill-btn" type="button">换一批新红包</button>
+          <div class="topbar-group">
+            <button id="lot-redpack-rain-toggle" class="pill-btn" type="button">红包雨：${this.redpackRain ? "开" : "关"}</button>
+            <button id="lot-redpack-refill" class="pill-btn" type="button">换一批新红包</button>
+          </div>
         </div>
-        <div class="lot-redpack-grid" id="lot-redpack-grid">${envs}</div>
+        <div class="lot-redpack-scene">
+          <div class="lot-redpack-rain ${this.redpackRain ? "" : "is-off"}" id="lot-redpack-rain" aria-hidden="true">${rainSpans}</div>
+          <div class="lot-redpack-grid" id="lot-redpack-grid">${envs}</div>
+        </div>
       `;
+      this.app.bindTap(this.container.querySelector("#lot-redpack-rain-toggle"), () => {
+        this.redpackRain = !this.redpackRain;
+        const rain = this.container.querySelector("#lot-redpack-rain");
+        if (rain) rain.classList.toggle("is-off", !this.redpackRain);
+        const btn = this.container.querySelector("#lot-redpack-rain-toggle");
+        if (btn) btn.textContent = `红包雨：${this.redpackRain ? "开" : "关"}`;
+        window.AudioEngine.playTap();
+      });
       this.app.bindTap(this.container.querySelector("#lot-redpack-refill"), () => {
         if (this.busy) return;
         this.redpackOpened = Array.from({ length: 12 }, () => null);
@@ -891,16 +1117,25 @@
         if (idx === undefined) break;
         this.redpackOpened[idx] = res.results[i];
         this._refreshRedpackDom();
-        window.AudioEngine.playCardFlip();
+        window.AudioEngine.playCoinBurst();
         const btn = this.container.querySelector(`[data-lot-env="${idx}"]`);
+        const rarity = res.results[i].prize.rarity;
         if (btn && window.FX) {
           const rect = btn.getBoundingClientRect();
-          window.FX.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, meta(res.results[i].prize.rarity).particles, 26);
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          if (typeof window.FX.celebrate === "function" && (rarity === "SSR" || rarity === "UR")) {
+            window.FX.celebrate(rarity, { x: cx, y: cy, shake: true });
+          } else {
+            window.FX.burst(cx, cy, meta(rarity).particles, 54);
+          }
+          window.FX.goldFlake(cx, cy, "#ffe08a", 8);
+          window.FX.shockwave(cx, cy, meta(rarity).color, 190);
         }
-        await this._wait(res.drawn > 1 ? 170 : 260);
+        await this._wait(res.drawn > 1 ? 180 : 280);
         if (!this.container) return;
       }
-      await this._wait(260);
+      await this._wait(280);
       if (this.container) this._afterResult(res);
     },
 
@@ -909,11 +1144,12 @@
       this.scratchCommitted = false;
       this.scratchActive = new Map();
       this.scratchLastCheck = 0;
+      this.scratchLastFlake = 0;
       body.innerHTML = `
         <div class="lot-mode-head">
           <div>
-            <h3>金箔刮刮乐</h3>
-            <div class="hint-text">用手指或鼠标刮开香槟金涂层，刮开面积达到 45% 会自动揭晓${this.batchSize > 1 ? `本批 ${this.batchSize} 份好运` : "大奖"}。</div>
+            <h3>金箔刮刮乐 · 香槟金拉丝</h3>
+            <div class="hint-text">用手指或鼠标刮开香槟金涂层，刮开面积达到 40% 会自动揭晓${this.batchSize > 1 ? `本批 ${this.batchSize} 份好运` : "大奖"}。</div>
           </div>
           <button id="lot-scratch-reset" class="pill-btn" type="button">重新铺金箔</button>
         </div>
@@ -922,7 +1158,7 @@
             <div class="lot-scratch-under">
               <span class="rarity-badge rar-ssr">2027 好运</span>
               <b>涂层刮开后，好运就会亮相</b>
-              <small>刮开 45% 自动揭晓</small>
+              <small>金箔拉丝涂层 · 刮开 40% 自动揭晓</small>
             </div>
             <canvas id="lot-scratch-canvas" class="lot-scratch-canvas" aria-label="刮刮乐涂层"></canvas>
           </div>
@@ -957,32 +1193,64 @@
       ctx.globalCompositeOperation = "source-over";
       ctx.clearRect(0, 0, logicalW, logicalH);
       const grad = ctx.createLinearGradient(0, 0, logicalW, logicalH);
-      grad.addColorStop(0, "#f7df9e");
-      grad.addColorStop(0.32, "#d9a63c");
-      grad.addColorStop(0.55, "#fff1c7");
-      grad.addColorStop(0.78, "#c18b25");
-      grad.addColorStop(1, "#f2d58c");
+      grad.addColorStop(0, "#fff0bc");
+      grad.addColorStop(0.16, "#e9c979");
+      grad.addColorStop(0.32, "#ffe8ad");
+      grad.addColorStop(0.5, "#cfa14a");
+      grad.addColorStop(0.68, "#fff3cf");
+      grad.addColorStop(0.84, "#ddb361");
+      grad.addColorStop(1, "#f6dfa6");
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, logicalW, logicalH);
-      for (let i = 0; i < 28; i += 1) {
-        ctx.fillStyle = i % 2 ? "rgba(255,248,235,0.28)" : "rgba(126,23,23,0.12)";
+      // Brushed champagne foil streaks
+      for (let i = 0; i < 90; i += 1) {
+        const y = (i * 17) % logicalH;
+        ctx.strokeStyle = i % 2 ? "rgba(255, 250, 225, 0.24)" : "rgba(126, 78, 18, 0.12)";
+        ctx.lineWidth = 1 + (i % 3);
+        ctx.beginPath();
+        ctx.moveTo(-40, y + (i % 5) * 2);
+        ctx.lineTo(logicalW + 40, y - 26 + (i % 7) * 3);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 46; i += 1) {
+        ctx.fillStyle = i % 2 ? "rgba(255, 252, 238, 0.55)" : "rgba(154, 102, 28, 0.18)";
         ctx.beginPath();
         const x = (i * 197) % logicalW;
         const y = (i * 73) % logicalH;
-        ctx.arc(x, y, 2 + (i % 4), 0, TAU);
+        ctx.arc(x, y, 1.5 + (i % 4), 0, TAU);
         ctx.fill();
       }
-      ctx.fillStyle = "rgba(126,23,23,0.74)";
-      ctx.font = "900 52px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
+      ctx.strokeStyle = "rgba(255, 246, 214, 0.92)";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(5, 5, logicalW - 10, logicalH - 10);
+      ctx.strokeStyle = "rgba(126, 23, 23, 0.4)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(16, 16, logicalW - 32, logicalH - 32);
+
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("2027 刮开好运", logicalW / 2, logicalH / 2 - 6);
+      ctx.shadowColor = "rgba(255, 250, 230, 0.8)";
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 2;
+      ctx.fillStyle = "rgba(126, 23, 23, 0.82)";
+      ctx.font = "900 58px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
+      ctx.fillText("2027 刮开好运", logicalW / 2, logicalH / 2 - 12);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
       ctx.font = "800 22px 'Microsoft YaHei UI', 'PingFang SC', sans-serif";
-      ctx.fillStyle = "rgba(126,23,23,0.5)";
-      ctx.fillText("刮开 45% 自动揭晓 · 看看今天的手气", logicalW / 2, logicalH / 2 + 48);
-      ctx.strokeStyle = "#fae09b";
-      ctx.lineWidth = 8;
-      ctx.strokeRect(4, 4, logicalW - 8, logicalH - 8);
+      ctx.fillStyle = "rgba(126, 23, 23, 0.56)";
+      ctx.fillText("金箔拉丝涂层 · 刮开 40% 自动揭晓", logicalW / 2, logicalH / 2 + 48);
+      // small sparkle diamonds
+      [[120, 64], [logicalW - 120, 66], [170, logicalH - 64], [logicalW - 170, logicalH - 62]].forEach(([x, y]) => {
+        ctx.fillStyle = "rgba(255, 252, 236, 0.75)";
+        ctx.beginPath();
+        ctx.moveTo(x, y - 9);
+        ctx.lineTo(x + 6, y);
+        ctx.lineTo(x, y + 9);
+        ctx.lineTo(x - 6, y);
+        ctx.closePath();
+        ctx.fill();
+      });
     },
 
     _scratchPoint(e) {
@@ -1024,7 +1292,12 @@
       ctx.restore();
       this.scratchActive.set(e.pointerId, pt);
       const now = performance.now();
-      if (now - this.scratchLastCheck > 120) {
+      if (window.FX && now - this.scratchLastFlake > 32) {
+        this.scratchLastFlake = now;
+        window.FX.goldFlake(e.clientX, e.clientY, "#ffe08a", 2);
+        if (Math.random() < 0.4) window.FX.goldFlake(e.clientX, e.clientY, "#fff6d8", 1);
+      }
+      if (now - this.scratchLastCheck > 110) {
         this.scratchLastCheck = now;
         this._scratchCheck();
       }
@@ -1062,10 +1335,10 @@
       const ratio = total ? clear / total : 0;
       if (this.container) {
         const hint = this.container.querySelector(".lot-mode-head .hint-text");
-        if (hint) hint.textContent = `已刮开约 ${Math.round(ratio * 100)}%，达到 45% 自动揭晓${this.batchSize > 1 ? `本批 ${this.batchSize} 份好运` : "大奖"}。`;
+        if (hint) hint.textContent = `已刮开约 ${Math.round(ratio * 100)}%，达到 40% 自动揭晓${this.batchSize > 1 ? `本批 ${this.batchSize} 份好运` : "大奖"}。`;
       }
-      window.AudioEngine.playScratch(clamp(ratio / 0.45, 0, 1));
-      if (ratio >= 0.45) this._scratchCommit();
+      window.AudioEngine.playScratch(clamp(ratio / 0.4, 0, 1));
+      if (ratio >= 0.4) this._scratchCommit();
     },
 
     async _scratchCommit() {
@@ -1074,9 +1347,24 @@
       this.scratchActive.clear();
       window.AudioEngine.playScratch(1);
       this.scratchCanvas?.classList.add("is-cleared");
+      this.container?.querySelector("#lot-scratch-shell")?.classList.add("is-revealing");
       const out = await this._drawBatch();
       if (!out || !this.container) return;
-      await this._wait(260);
+      const rarity = out.res.results[0].prize.rarity;
+      const rect = this.container.querySelector("#lot-scratch-shell")?.getBoundingClientRect();
+      if (window.FX && rect) {
+        if (typeof window.FX.celebrate === "function") {
+          window.FX.celebrate(rarity, {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+            shake: rarity === "UR" || rarity === "SSR",
+          });
+        } else {
+          window.FX.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, meta(rarity).particles, 90);
+        }
+        window.FX.goldFlake(rect.left + rect.width / 2, rect.top + rect.height / 2, "#ffe08a", 14);
+      }
+      await this._wait(320);
       if (this.container) this._afterResult(out.res);
     },
 
@@ -1090,6 +1378,7 @@
           const opened = !!result;
           const m = result ? meta(result.prize.rarity) : null;
           return `<button class="lot-box ${opened ? "is-open" : ""}" data-lot-box="${idx}" type="button">
+            <span class="lot-box-beam" aria-hidden="true"></span>
             <span class="box-lid"></span>
             <span class="box-body">
               <span class="box-seal">${opened ? m.short : "福"}</span>
@@ -1140,8 +1429,21 @@
       if (seal) seal.textContent = meta(first.prize.rarity).short;
       if (name) name.textContent = first.prize.name;
       window.AudioEngine.playCardFlip();
-      if (window.FX) window.FX.burst(rect.left + rect.width / 2, rect.top + rect.height / 2, meta(first.prize.rarity).particles, 34);
-      await this._wait(340);
+      window.AudioEngine.playCoinBurst();
+      if (window.FX) {
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        if (typeof window.FX.celebrate === "function") {
+          window.FX.celebrate(first.prize.rarity, { x: cx, y: cy, shake: false });
+        } else {
+          window.FX.burst(cx, cy, meta(first.prize.rarity).particles, 70);
+        }
+        window.FX.goldFlake(cx, cy, "#ffe08a", 10);
+      }
+      if (first.prize.rarity === "UR" || first.prize.rarity === "SSR") {
+        this.app.triggerShake(first.prize.rarity === "UR" ? "heavy" : "light");
+      }
+      await this._wait(420);
       if (this.container) this._afterResult(res);
     },
 
@@ -1169,8 +1471,8 @@
       body.innerHTML = `
         <div class="lot-mode-head">
           <div>
-            <h3>卷轴开箱</h3>
-            <div class="hint-text">长卷轴会高速掠过一张张卡片，再沿着减速曲线慢慢停在属于你的那份好运上。</div>
+            <h3>卷轴开箱 · 极限减速悬念</h3>
+            <div class="hint-text">宽幅发光卷轴会带着运动模糊高速飞掠，最后 2.8 秒极限减速发出清脆“哒、哒、哒”，还可能有金/红大奖在获奖卡旁擦肩停驻。</div>
           </div>
           <button id="lot-reel-btn" class="btn-gold" type="button">展开卷轴</button>
         </div>
@@ -1178,7 +1480,7 @@
           <div class="lot-reel-pointer" aria-hidden="true"></div>
           <div class="lot-reel-track" id="lot-reel-track">${preview}</div>
         </div>
-        <div class="lot-reel-hint hint-text">${this.batchSize > 1 ? `当前为${this.batchSize === 5 ? "五连" : "十连"}抽：卷轴快速停驻后打开本批战利品网格。` : "单抽：停在中央指针下方的卡片就是本次奖品。"}</div>
+        <div class="lot-reel-hint hint-text">${this.batchSize > 1 ? `当前为${this.batchSize === 5 ? "五连" : "十连"}抽：卷轴快速停驻后打开本批战利品网格。` : "单抽：停在双层激光准星正下方的卡片就是本次奖品。"}</div>
       `;
       this.app.bindTap(this.container.querySelector("#lot-reel-btn"), () => this._reelSpin());
     },
@@ -1200,20 +1502,33 @@
       const targetIndex = 30;
       for (let i = 0; i < 38; i += 1) strip.push(pool[Math.floor(Math.random() * pool.length)]);
       strip[targetIndex] = first;
+      // Tease a golden/red grand prize right next to the winning card for suspense.
+      const highPool = this.app
+        .getPrizes()
+        .filter((p) => p.enabled !== false && ["SSR", "UR"].includes(p.rarity));
+      if (highPool.length && Math.random() < 0.85) {
+        const tease = highPool[Math.floor(Math.random() * highPool.length)];
+        const offset = Math.random() < 0.5 ? -1 : 1;
+        const teaseIdx = targetIndex + offset;
+        if (teaseIdx > 2 && teaseIdx < strip.length - 2 && tease.id !== first.id) {
+          strip[teaseIdx] = tease;
+        }
+      }
       const track = this.container.querySelector("#lot-reel-track");
       const win = this.container.querySelector("#lot-reel-window");
       if (!track || !win) return;
+      track.classList.remove("is-fast");
       track.innerHTML = strip.map((p) => this._reelCardHtml(p)).join("");
       track.style.transform = "translate3d(0,0,0)";
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       if (!this.container) return;
       const firstCard = track.querySelector(".lot-reel-card");
-      const cardW = firstCard ? firstCard.getBoundingClientRect().width : 190;
+      const cardW = firstCard ? firstCard.getBoundingClientRect().width : 210;
       const gap = 14;
       const step = cardW + gap;
       const winW = win.clientWidth;
       const targetOffset = targetIndex * step + cardW / 2 - winW / 2;
-      const duration = res.requested > 1 ? 1800 : 3300;
+      const duration = res.requested > 1 ? 1900 : 3400;
       const start = performance.now();
       let lastIdx = -1;
       this._stopAnim();
@@ -1223,6 +1538,7 @@
         const eased = csEase(t);
         const offset = targetOffset * eased;
         track.style.transform = `translate3d(${-offset}px,0,0)`;
+        track.classList.toggle("is-fast", t < 0.7);
         const idx = Math.round(offset / step);
         if (idx !== lastIdx && t < 0.985) {
           lastIdx = idx;
@@ -1232,10 +1548,27 @@
           this.rafId = requestAnimationFrame(tick);
         } else {
           this.rafId = null;
+          track.classList.remove("is-fast");
           track.style.transform = `translate3d(${-targetOffset}px,0,0)`;
           const targetCard = track.children[targetIndex];
           if (targetCard) targetCard.classList.add("is-hit");
-          this._later(() => this._afterResult(res), 520);
+          window.AudioEngine.playWheelStop();
+          const rect = targetCard?.getBoundingClientRect();
+          if (window.FX && rect) {
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            if (typeof window.FX.celebrate === "function") {
+              window.FX.celebrate(first.rarity, {
+                x: cx,
+                y: cy,
+                shake: res.results.length === 1 && (first.rarity === "UR" || first.rarity === "SSR"),
+              });
+            } else {
+              window.FX.burst(cx, cy, meta(first.rarity).particles, 80);
+            }
+            window.FX.shockwave(cx, cy, meta(first.rarity).color, 240);
+          }
+          this._later(() => this._afterResult(res), 680);
         }
       };
       this.rafId = requestAnimationFrame(tick);
@@ -1251,11 +1584,13 @@
       this.bagResult = null;
       this.bagDone = false;
       this.bagLastStep = 0;
+      this.bagLastLeak = 0;
+      this.bagSloganShown = false;
       body.innerHTML = `
         <div class="lot-mode-head">
           <div>
-            <h3>撕开祈愿袋</h3>
-            <div class="hint-text" id="bag-hint">按住金色拉手，一路向右滑到底，把祈愿袋温柔地打开。</div>
+            <h3>撕开祈愿袋 · 金属镭射盲袋</h3>
+            <div class="hint-text" id="bag-hint">按住金色拉手，一路向右滑到底，把祈愿袋撕开。</div>
           </div>
           <button id="lot-bag-reset" class="pill-btn" type="button">换一个福袋</button>
         </div>
@@ -1268,6 +1603,8 @@
               <div class="bag-seal">福</div>
               <div class="bag-label">2027 祈愿袋</div>
             </div>
+            <div class="bag-crack" id="bag-crack"></div>
+            <div class="bag-slogan" id="bag-slogan">鸿运当头！</div>
             <div class="bag-tear-zone" id="bag-zone">
               <div class="bag-tear-line"><div class="bag-tear-progress" id="bag-prog"></div></div>
               <div class="bag-tear-handle" id="bag-handle">➜</div>
@@ -1275,7 +1612,7 @@
           </div>
           <div class="bag-side paper-card">
             <h3>撕开祈愿袋</h3>
-            <p>前 15% 时后台已经锁定了真实结果；到 30% 会从裂缝里透出对应稀有度的光；到 90% 礼花绽放，揭晓${this.batchSize > 1 ? "本批好运" : "属于你的奖品"}。</p>
+            <p>金属镭射袋面会随手指倾斜反光。撕到 15% 后台锁定真实结果；30% 起裂缝迸射对应稀有度炫彩光芒与火花粒子；42% 亮出热血口号；到 90% 整包上下炸裂飞散，炫光卡牌从光柱中冲出，揭晓${this.batchSize > 1 ? "本批好运" : "属于你的奖品"}。</p>
             <div class="bag-prog-text tabular" id="bag-prog-text">撕开进度 0%</div>
             <div class="hint-text">松手后进度会保留，可以再次按住拉手继续向右撕。</div>
           </div>
@@ -1286,6 +1623,22 @@
         window.AudioEngine.playTap();
         this.renderMode();
       });
+      const shell = this.container.querySelector("#bag-shell");
+      if (shell) {
+        shell.addEventListener("pointermove", (e) => {
+          if (this.bagDone) return;
+          const rect = shell.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          const rx = clamp(-ny * 16, -11, 11);
+          const ry = clamp(nx * 20, -13, 13);
+          shell.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+        });
+        shell.addEventListener("pointerleave", () => {
+          if (!this.bagDone) shell.style.transform = "";
+        });
+      }
       const zone = this.container.querySelector("#bag-zone");
       if (!zone) return;
       zone.addEventListener("pointerdown", (e) => {
@@ -1365,12 +1718,44 @@
     },
 
     _bagLeak() {
+      const shell = this.container?.querySelector("#bag-shell");
       const leak = this.container?.querySelector("#bag-leak");
+      const crack = this.container?.querySelector("#bag-crack");
       const result = this.bagResult;
-      if (!leak || !result) return;
+      if (!shell || !leak || !result) return;
       const rarity = result.results[0].prize.rarity;
-      leak.style.setProperty("--leak-color", meta(rarity).color);
-      leak.style.opacity = rarity === "UR" || rarity === "SSR" ? "0.95" : "0.78";
+      const m = meta(rarity);
+      shell.style.setProperty("--leak-color", m.color);
+      shell.style.setProperty("--slogan-color", m.color);
+      leak.style.setProperty("--leak-color", m.color);
+      leak.style.opacity = rarity === "UR" || rarity === "SSR" ? "0.98" : "0.82";
+      shell.classList.add("is-cracked");
+      if (crack) crack.style.setProperty("--leak-color", m.color);
+
+      if (!this.bagSloganShown && this.bagProgress >= 0.42) {
+        this.bagSloganShown = true;
+        const slogans = BAG_SLOGANS[rarity] || ["鸿运当头！"];
+        const sloganEl = this.container.querySelector("#bag-slogan");
+        if (sloganEl) sloganEl.textContent = slogans[Math.floor(Math.random() * slogans.length)];
+        shell.classList.add("is-slogan");
+        if (window.AudioEngine) window.AudioEngine.playCoinBurst();
+      }
+
+      const now = performance.now();
+      if (window.FX && this.bagProgress >= 0.3 && now - this.bagLastLeak > 85) {
+        this.bagLastLeak = now;
+        const rect = shell.getBoundingClientRect();
+        const cy = rect.top + rect.height * 0.48;
+        for (let i = 0; i < 4; i += 1) {
+          const px = rect.left + rect.width * (0.14 + Math.random() * 0.72);
+          if (rarity === "UR" || rarity === "SSR") {
+            window.FX.spawnMeteorDot(px, cy, m.particles[i % m.particles.length], 4.5);
+            if (typeof window.FX.goldFlake === "function") window.FX.goldFlake(px, cy, m.color, 1);
+          } else if (typeof window.FX.goldFlake === "function") {
+            window.FX.goldFlake(px, cy, m.color, 2);
+          }
+        }
+      }
     },
 
     async _bagFinishWhenReady() {
@@ -1380,16 +1765,27 @@
       this.bagDone = true;
       this.bagResult = res;
       const rarity = res.results[0].prize.rarity;
+      const shell = this.container.querySelector("#bag-shell");
+      if (shell) shell.style.transform = "";
       window.AudioEngine.playBagRip();
-      window.AudioEngine.playRarityReveal(rarity);
+      window.AudioEngine.playMegaFanfare(rarity);
+      const rect = shell?.getBoundingClientRect();
       if (window.FX) {
-        const rect = this.container.querySelector("#bag-shell")?.getBoundingClientRect();
-        if (rect) window.FX.burst(rect.left + rect.width / 2, rect.top + 90, meta(rarity).particles, 58);
-        window.FX.confetti(meta(rarity).particles, 42);
+        if (rect && typeof window.FX.celebrate === "function") {
+          window.FX.celebrate(rarity, {
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height * 0.36,
+            shake: rarity === "UR" || rarity === "SSR",
+          });
+        } else {
+          if (rect) window.FX.burst(rect.left + rect.width / 2, rect.top + 90, meta(rarity).particles, 110);
+          window.FX.confetti(meta(rarity).particles, 120);
+        }
+        if (rect) window.FX.shockwave(rect.left + rect.width / 2, rect.top + rect.height * 0.45, meta(rarity).color, 360);
       }
-      this.app.triggerShake("light");
-      this.container.querySelector("#bag-shell")?.classList.add("is-open");
-      await this._wait(560);
+      if (rarity === "UR" || rarity === "SSR") this.app.triggerShake(rarity === "UR" ? "heavy" : "light");
+      shell?.classList.add("is-open");
+      await this._wait(660);
       if (this.container) this._afterResult(res);
     },
 
@@ -1399,13 +1795,13 @@
       body.innerHTML = `
         <div class="lot-meteor-stage paper-card" id="lot-meteor-stage">
           <div class="lot-meteor-intro">
-            <div class="seal-badge">星轨好运</div>
+            <div class="seal-badge">星轨好运 · 流光祈愿</div>
             <h3>向 2027 的星空许个愿</h3>
-            <p>点击下方按钮或轻触星空，召唤一颗带着好运的流星。它会沿着暖金、朱红与虹光变化轨迹飞来，撞击时响起庆祝和弦。</p>
-            <button id="lot-meteor-btn" class="btn-gold" type="button">召唤星轨流星</button>
+            <p>点击下方按钮或轻触星空，召唤一颗带着好运的流星。普通 R 霁蓝光 → SR 飞行中途骤变璀璨紫光 → SSR 紫转耀眼金光并震屏 → UR 暗金虹光爆屏 + 白色闪光 + 全屏冲击波 + 升调大三和弦琶音！</p>
+            <button id="lot-meteor-btn" class="btn-gold" type="button">祈愿 · 召唤星轨流星</button>
             ${this.batchSize > 1 ? `<div class="hint-text">当前为${this.batchSize === 5 ? "五连" : "十连"}抽：流星撞击后打开本批战利品网格。</div>` : ""}
           </div>
-          <div class="lot-meteor-comet" id="lot-meteor-comet"></div>
+          <div class="lot-meteor-comet r-stage-r" id="lot-meteor-comet"></div>
           <div class="lot-meteor-flash" id="lot-meteor-flash"></div>
         </div>
       `;
@@ -1427,6 +1823,7 @@
       const out = await this._drawBatch();
       if (!out || !this.container) return;
       const res = out.res;
+      const rarity = res.results[0].prize.rarity;
       const stage = this.container.querySelector("#lot-meteor-stage");
       const comet = this.container.querySelector("#lot-meteor-comet");
       const flash = this.container.querySelector("#lot-meteor-flash");
@@ -1435,18 +1832,41 @@
         return;
       }
       const rect = stage.getBoundingClientRect();
-      const startX = rect.width * 1.02;
-      const startY = -rect.height * 0.15;
+      const startX = rect.width * 1.04;
+      const startY = -rect.height * 0.16;
       const endX = rect.width * 0.5;
       const endY = rect.height * 0.46;
-      comet.className = "lot-meteor-comet is-flying stage-1";
+      comet.className = "lot-meteor-comet is-flying r-stage-r";
       comet.style.transform = `translate3d(${startX}px, ${startY}px, 0) rotate(-24deg)`;
-      if (flash) flash.classList.remove("is-flash");
+      if (flash) flash.className = "lot-meteor-flash";
       window.AudioEngine.playMeteorLaunch();
-      const duration = res.requested > 1 ? 1300 : 1900;
+
+      const duration = res.requested > 1 ? 1300 : rarity === "UR" ? 2300 : 2000;
       const start = performance.now();
-      let stageNow = 1;
+      let lastStage = "r-stage-r";
       let lastDot = 0;
+      const trailPalette = {
+        "r-stage-r": ["#5fb4ff", "#b9e4ff", "#ffffff"],
+        "r-stage-sr": ["#b57cff", "#e2ccff", "#ffffff"],
+        "r-stage-ssr": ["#ffd166", "#fff3c9", "#ffb020"],
+        "r-stage-ur": ["#ff4d3d", "#ffd166", "#5fffc2", "#7cc4ff", "#ffffff"],
+      };
+      const stageFor = (t) => {
+        if (rarity === "R") return "r-stage-r";
+        if (rarity === "SR") return t < 0.42 ? "r-stage-r" : "r-stage-sr";
+        if (rarity === "SSR") {
+          if (t < 0.26) return "r-stage-r";
+          if (t < 0.56) return "r-stage-sr";
+          return "r-stage-ssr";
+        }
+        if (t < 0.2) return "r-stage-r";
+        if (t < 0.43) return "r-stage-sr";
+        if (t < 0.7) return "r-stage-ssr";
+        return "r-stage-ur";
+      };
+      const stageLevel = (cls) =>
+        cls === "r-stage-sr" ? 1 : cls === "r-stage-ssr" ? 2 : cls === "r-stage-ur" ? 3 : 0;
+
       this._stopAnim();
       const tick = (now) => {
         if (!this.container || !this.meteorComet) return;
@@ -1455,31 +1875,49 @@
         const x = startX + (endX - startX) * eased;
         const y = startY + (endY - startY) * eased;
         comet.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(-24deg)`;
-        const nextStage = t < 0.28 ? 1 : t < 0.55 ? 2 : t < 0.82 ? 3 : 4;
-        if (nextStage !== stageNow) {
-          stageNow = nextStage;
-          comet.className = `lot-meteor-comet is-flying stage-${stageNow}`;
-          window.AudioEngine.playMeteorShift(Math.min(3, stageNow));
+        const cls = stageFor(t);
+        if (cls !== lastStage) {
+          lastStage = cls;
+          comet.className = `lot-meteor-comet is-flying ${cls}`;
+          const level = stageLevel(cls);
+          window.AudioEngine.playMeteorShift(Math.max(1, level));
+          if (level >= 2) {
+            this.app.triggerShake("light");
+            if (window.FX) window.FX.shockwave(rect.left + x, rect.top + y, meta(rarity).color, level === 3 ? 260 : 180);
+          }
         }
-        if (window.FX && now - lastDot > 45) {
+        if (window.FX && now - lastDot > (rarity === "UR" ? 24 : 38)) {
           lastDot = now;
-          const color = stageNow === 1 ? "#fae09b" : stageNow === 2 ? "#ffb38a" : stageNow === 3 ? "#d9a63c" : "#d92d20";
-          window.FX.spawnMeteorDot(rect.left + x, rect.top + y, color, 5 + t * 4);
+          const palette = trailPalette[cls] || trailPalette["r-stage-r"];
+          const color = palette[Math.floor(Math.random() * palette.length)];
+          window.FX.spawnMeteorDot(rect.left + x, rect.top + y, color, (rarity === "UR" ? 7 : 5) + t * 4);
         }
         if (t < 1) {
           this.rafId = requestAnimationFrame(tick);
         } else {
           this.rafId = null;
-          const rarity = res.results[0].prize.rarity;
           const m = meta(rarity);
-          comet.className = "lot-meteor-comet stage-4 is-impact";
-          if (flash) flash.classList.add("is-flash");
-          window.AudioEngine.playMeteorImpact(rarity);
-          if (window.FX) {
-            window.FX.burst(rect.left + endX, rect.top + endY, m.particles, 46);
-            window.FX.confetti(m.particles, rarity === "UR" ? 64 : 42);
+          comet.className = "lot-meteor-comet is-impact";
+          if (flash) {
+            flash.className = `lot-meteor-flash is-flash${rarity === "UR" ? " is-ur" : ""}`;
           }
-          this._later(() => this._afterResult(res), 360);
+          const ix = rect.left + endX;
+          const iy = rect.top + endY;
+          window.AudioEngine.playMeteorImpact(rarity);
+          if (rarity === "UR") window.AudioEngine.playShockwave();
+          if (window.FX) {
+            if (typeof window.FX.celebrate === "function") {
+              window.FX.celebrate(rarity, { x: ix, y: iy, shake: rarity === "UR" || rarity === "SSR" });
+            } else {
+              window.FX.burst(ix, iy, m.particles, rarity === "UR" ? 160 : 90);
+              window.FX.confetti(m.particles, rarity === "UR" ? 160 : 90);
+            }
+            if (rarity === "UR") {
+              window.FX.shockwave(ix, iy, "#fff7e6", Math.max(window.innerWidth, window.innerHeight));
+              window.FX.shockwave(ix, iy, "#ffd166", Math.max(window.innerWidth, window.innerHeight) * 0.8);
+            }
+          }
+          this._later(() => this._afterResult(res), 420);
         }
       };
       this.rafId = requestAnimationFrame(tick);

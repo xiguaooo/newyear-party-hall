@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::path::{Component, Path};
 
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::defaults;
 
-pub const CONFIG_FILES: [&str; 7] = [
+pub const CONFIG_FILES: [&str; 8] = [
     "settings.json",
     "state.json",
     "prizes.json",
@@ -13,7 +14,10 @@ pub const CONFIG_FILES: [&str; 7] = [
     "history.json",
     "blessings.json",
     "roster.json",
+    "programs.json",
 ];
+
+pub const MEDIA_TYPES: [&str; 3] = ["video", "audio", "none"];
 
 pub const VALID_MODES: [&str; 7] = [
     "wheel", "redpack", "scratch", "blindbox", "reel", "bag", "meteor",
@@ -415,6 +419,187 @@ pub struct RosterMember {
     pub excluded: bool,
 }
 
+pub fn is_valid_media_type(media_type: &str) -> bool {
+    MEDIA_TYPES.contains(&media_type)
+}
+
+/// Ensures a media path is relative and rooted at the bundle's `media/` folder,
+/// rejecting absolute paths, parent traversal, and Windows separators.
+pub fn is_safe_media_path(path: &str) -> bool {
+    let trimmed = path.trim();
+    if trimmed.is_empty() || trimmed.contains('\\') || trimmed.contains('\0') {
+        return false;
+    }
+    if trimmed.starts_with('/') || Path::new(trimmed).is_absolute() {
+        return false;
+    }
+    let mut saw_media = false;
+    let mut saw_component = false;
+    for (idx, component) in Path::new(trimmed).components().enumerate() {
+        match component {
+            Component::Normal(name) => {
+                if idx == 0 {
+                    if name.to_str() != Some("media") {
+                        return false;
+                    }
+                    saw_media = true;
+                }
+                saw_component = true;
+            }
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return false,
+        }
+    }
+    saw_media && saw_component
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Program {
+    pub id: String,
+    pub order: u32,
+    pub title: String,
+    pub author: String,
+    pub category: String,
+    pub duration: String,
+    pub description: String,
+    pub media_type: String,
+    pub media_path: String,
+    pub cover_path: String,
+    pub enabled: bool,
+}
+
+impl Default for Program {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            order: 0,
+            title: String::new(),
+            author: String::new(),
+            category: String::new(),
+            duration: String::new(),
+            description: String::new(),
+            media_type: "none".into(),
+            media_path: String::new(),
+            cover_path: String::new(),
+            enabled: true,
+        }
+    }
+}
+
+pub fn normalize_loaded_programs(programs: &mut [Program]) {
+    for (idx, program) in programs.iter_mut().enumerate() {
+        if program.order == 0 {
+            program.order = (idx + 1) as u32;
+        }
+    }
+}
+
+pub fn validate_programs(programs: &[Program]) -> ValidationReport {
+    let mut r = ReportBuilder::new();
+    let pfile = "programs.json";
+    let mut ids = HashMap::new();
+    let mut orders: HashMap<u32, usize> = HashMap::new();
+    for (idx, p) in programs.iter().enumerate() {
+        let prefix = format!("programs[{idx}]");
+        if p.id.trim().is_empty() {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.id"),
+                "节目 id 不能为空",
+            );
+        } else if let Some(first) = ids.insert(p.id.clone(), idx) {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.id"),
+                format!("节目 id 重复：{}（首次出现在第 {} 项）", p.id, first + 1),
+            );
+        }
+        if p.title.trim().is_empty() {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.title"),
+                format!("第 {} 个节目缺少标题", idx + 1),
+            );
+        }
+        if !is_valid_media_type(p.media_type.trim()) {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.media_type"),
+                format!(
+                    "第 {} 个节目的 media_type 只能是 video / audio / none",
+                    idx + 1
+                ),
+            );
+        }
+        let needs_media = p.media_type.trim() == "video" || p.media_type.trim() == "audio";
+        if needs_media {
+            if p.media_path.trim().is_empty() {
+                r.error(
+                    "programs",
+                    pfile,
+                    &format!("{prefix}.media_path"),
+                    format!("第 {} 个节目缺少媒体文件路径", idx + 1),
+                );
+            } else if !is_safe_media_path(&p.media_path) {
+                r.error(
+                    "programs",
+                    pfile,
+                    &format!("{prefix}.media_path"),
+                    format!(
+                        "第 {} 个节目的媒体路径必须是相对部署根目录的 media/... 路径，禁止绝对路径或 ..",
+                        idx + 1
+                    ),
+                );
+            }
+        } else if !p.media_path.trim().is_empty() && !is_safe_media_path(&p.media_path) {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.media_path"),
+                format!(
+                    "第 {} 个节目的媒体路径必须是相对部署根目录的 media/... 路径",
+                    idx + 1
+                ),
+            );
+        }
+        if !p.cover_path.trim().is_empty() && !is_safe_media_path(&p.cover_path) {
+            r.error(
+                "programs",
+                pfile,
+                &format!("{prefix}.cover_path"),
+                format!(
+                    "第 {} 个节目的封面路径必须是相对部署根目录的 media/... 路径，禁止绝对路径或 ..",
+                    idx + 1
+                ),
+            );
+        }
+        if p.order > 0 {
+            if let Some(first) = orders.insert(p.order, idx) {
+                r.warn(
+                    "programs",
+                    pfile,
+                    &format!("{prefix}.order"),
+                    format!("节目排序值 {} 与第 {} 项重复", p.order, first + 1),
+                );
+            }
+        }
+    }
+    r.finish()
+}
+
+pub fn merge_validation(mut a: ValidationReport, b: ValidationReport) -> ValidationReport {
+    a.ok = a.ok && b.ok;
+    a.errors.extend(b.errors);
+    a.warnings.extend(b.warnings);
+    a.details.extend(b.details);
+    a
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfigPayload {
     pub settings: Settings,
@@ -424,6 +609,8 @@ pub struct AppConfigPayload {
     pub history: Vec<HistoryEntry>,
     pub blessings: Vec<Blessing>,
     pub roster: Vec<RosterMember>,
+    #[serde(default)]
+    pub programs: Vec<Program>,
     pub config_dir: String,
     #[serde(default)]
     pub revision: String,

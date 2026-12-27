@@ -28,6 +28,10 @@ pub fn state() -> State {
     State::default()
 }
 
+pub fn programs() -> Vec<Program> {
+    Vec::new()
+}
+
 pub fn prizes() -> Vec<Prize> {
     vec![
         prize(
@@ -245,7 +249,7 @@ pub fn charades() -> Vec<String> {
         "潜水",
         "跳水",
         "蹦极",
-        "拔河",
+        "跳绳",
         "刷牙",
         "吹头发",
         "吃超酸柠檬",

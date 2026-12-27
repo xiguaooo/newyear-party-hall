@@ -7,7 +7,8 @@
 
   const STORAGE_KEY = "newyear_party_hall_config_v2";
   const VALID_MODES = ["wheel", "redpack", "scratch", "blindbox", "reel", "bag", "meteor"];
-  const FILES = ["settings", "state", "prizes", "words", "history", "blessings", "roster"];
+  const VALID_MEDIA_TYPES = ["video", "audio", "none"];
+  const FILES = ["settings", "state", "prizes", "words", "history", "blessings", "roster", "programs"];
   let cache = null;
   let revSeq = 0;
 
@@ -67,6 +68,7 @@
         if (parsed && parsed.settings && Array.isArray(parsed.prizes)) {
           parsed.backups = parsed.backups || {};
           parsed.revision = parsed.revision || newRevision();
+          if (!Array.isArray(parsed.programs)) parsed.programs = [];
           cache = parsed;
           return cache;
         }
@@ -96,10 +98,25 @@
       history: st.history,
       blessings: st.blessings,
       roster: st.roster,
+      programs: st.programs || [],
       config_dir: st.dir,
       revision: st.revision,
       warnings: [...report.errors, ...report.warnings],
     });
+  }
+
+  function isSafeMediaPath(path) {
+    const s = String(path || "").trim();
+    if (!s || s.includes("\\") || s.includes("\0")) return false;
+    if (s.startsWith("/") || /^[a-zA-Z]:/.test(s)) return false;
+    const parts = s.split("/");
+    if (parts[0] !== "media") return false;
+    for (let i = 0; i < parts.length; i += 1) {
+      const seg = parts[i];
+      if (!seg) return false;
+      if (seg === ".." || seg === ".") return false;
+    }
+    return parts.length >= 2;
   }
 
   function validateAll(st) {
@@ -223,6 +240,35 @@
       if (!String(b.author || "").trim()) add("warning", "blessings", "blessings.json", `blessings[${idx}].author`, `祈愿第 ${idx + 1} 条缺作者`);
       if (!String(b.content || "").trim()) add("error", "blessings", "blessings.json", `blessings[${idx}].content`, `祈愿第 ${idx + 1} 条内容为空`);
       if (!/^#[0-9a-fA-F]{6}$/.test(String(b.color || ""))) add("warning", "blessings", "blessings.json", `blessings[${idx}].color`, `祈愿第 ${idx + 1} 条颜色不是 #RRGGBB，将回退红色`);
+    });
+
+    const programs = Array.isArray(st.programs) ? st.programs : [];
+    const programIds = new Map();
+    const programOrders = new Map();
+    programs.forEach((p, idx) => {
+      const prefix = `programs[${idx}]`;
+      const id = String(p.id || "").trim();
+      if (!id) add("error", "programs", "programs.json", `${prefix}.id`, "节目 id 不能为空");
+      else if (programIds.has(id)) add("error", "programs", "programs.json", `${prefix}.id`, `节目 id 重复：${id}（首次出现在第 ${programIds.get(id) + 1} 项）`);
+      else programIds.set(id, idx);
+      if (!String(p.title || "").trim()) add("error", "programs", "programs.json", `${prefix}.title`, `第 ${idx + 1} 个节目缺少标题`);
+      const mtype = String(p.media_type || "none").trim();
+      if (!VALID_MEDIA_TYPES.includes(mtype)) add("error", "programs", "programs.json", `${prefix}.media_type`, `第 ${idx + 1} 个节目的 media_type 只能是 video / audio / none`);
+      const needsMedia = mtype === "video" || mtype === "audio";
+      const mediaPath = String(p.media_path || "").trim();
+      if (needsMedia) {
+        if (!mediaPath) add("error", "programs", "programs.json", `${prefix}.media_path`, `第 ${idx + 1} 个节目缺少媒体文件路径`);
+        else if (!isSafeMediaPath(mediaPath)) add("error", "programs", "programs.json", `${prefix}.media_path`, `第 ${idx + 1} 个节目的媒体路径必须是相对部署根目录的 media/... 路径，禁止绝对路径或 ..`);
+      } else if (mediaPath && !isSafeMediaPath(mediaPath)) {
+        add("error", "programs", "programs.json", `${prefix}.media_path`, `第 ${idx + 1} 个节目的媒体路径必须是 media/... 相对路径`);
+      }
+      const coverPath = String(p.cover_path || "").trim();
+      if (coverPath && !isSafeMediaPath(coverPath)) add("error", "programs", "programs.json", `${prefix}.cover_path`, `第 ${idx + 1} 个节目的封面路径必须是 media/... 相对路径`);
+      const order = Number(p.order);
+      if (order > 0) {
+        if (programOrders.has(order)) add("warning", "programs", "programs.json", `${prefix}.order`, `节目排序值 ${order} 与第 ${programOrders.get(order) + 1} 项重复`);
+        else programOrders.set(order, idx);
+      }
     });
 
     return { ok: errors.length === 0, errors, warnings, details };
@@ -505,7 +551,8 @@
   }
 
   function csvCell(value) {
-    const s = String(value == null ? "" : value);
+    let s = String(value == null ? "" : value);
+    if (/^[=+\-@]/.test(s.trimStart())) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }
 
@@ -579,6 +626,62 @@
         touch();
         return payload(st);
       }
+      case "save_programs": {
+        const next = clone(args.programs || []);
+        next.forEach((p, idx) => {
+          if (!p.order) p.order = idx + 1;
+          if (!p.media_type) p.media_type = "none";
+          if (p.enabled === undefined) p.enabled = true;
+        });
+        const report = validateAll({ ...st, programs: next });
+        rejectErrors(errorsFor(report, ["programs"]));
+        st.programs = next;
+        touch();
+        return payload(st);
+      }
+      case "import_media":
+        throw new Error("浏览器预览模式不支持导入本地媒体，请在桌面端或手动编辑 media/ 下的相对路径");
+      case "check_program_media": {
+        const missing = [];
+        for (const p of st.programs || []) {
+          if (p.enabled === false) continue;
+          const title = p.title || p.id || "未命名节目";
+          if (p.media_type === "video" || p.media_type === "audio") {
+            const rel = String(p.media_path || "").trim();
+            let ok = false;
+            if (rel) {
+              try {
+                const res = await fetch(new URL(`../${rel}`, document.baseURI).toString(), { method: "HEAD" });
+                ok = res.ok;
+              } catch (_err) {
+                ok = false;
+              }
+            }
+            if (!ok) missing.push({ program_id: p.id || "", title, kind: p.media_type, path: rel });
+          }
+          const cover = String(p.cover_path || "").trim();
+          if (cover) {
+            let ok = false;
+            try {
+              const res = await fetch(new URL(`../${cover}`, document.baseURI).toString(), { method: "HEAD" });
+              ok = res.ok;
+            } catch (_err) {
+              ok = false;
+            }
+            if (!ok) missing.push({ program_id: p.id || "", title, kind: "cover", path: cover });
+          }
+        }
+        return { missing, warnings: missing.length ? [`有 ${missing.length} 个已启用节目的媒体文件缺失或为空`] : [] };
+      }
+      case "export_deploy_bundle":
+        throw new Error("浏览器预览模式不支持导出 U 盘部署包，请在桌面端使用");
+      case "pick_folder":
+      case "pick_media_file":
+        throw new Error("浏览器预览模式不支持系统文件选择，请在桌面端使用");
+      case "get_media_base_url":
+        return "../";
+      case "open_log_dir":
+        throw new Error("浏览器预览模式不支持打开系统目录，请在桌面端使用");
       case "restock_prizes":
         (st.prizes || []).forEach((p) => {
           p.stock = Number(p.initial_stock ?? p.stock) || 0;
@@ -682,6 +785,7 @@
         const liveBackupAt = st.state.last_backup_at;
         const files = clone(backup.files);
         files.state.last_backup_at = liveBackupAt;
+        if (!Array.isArray(files.programs)) files.programs = [];
         FILES.forEach((key) => {
           st[key] = files[key];
         });
@@ -695,6 +799,9 @@
           (st.prizes || []).forEach((p) => {
             p.stock = Number(p.initial_stock ?? p.stock) || 0;
           });
+          st.state.pity_since_ssr = 0;
+          st.state.pity_since_ur = 0;
+          st.state.total_draws = 0;
         }
         touch();
         return payload(st);

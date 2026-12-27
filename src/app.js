@@ -1,5 +1,5 @@
 /* ============================================================
- * app.js — 大屏壳层、Tauri/离线后端桥接、路由、热同步与场控
+ * app.js — 大屏壳层、Tauri/离线后端桥接、三大舞台路由与场控
  * ============================================================ */
 (function () {
   "use strict";
@@ -14,6 +14,18 @@
     would_you_rather: [],
     blessings_presets: [],
   };
+
+  const GAME_ROUTES = [
+    "number-bomb",
+    "idiom-chain",
+    "draw-guess",
+    "bomb-pass",
+    "quiz-show",
+    "emoji-guess",
+    "charades-buzzer",
+    "would-you-rather",
+    "blessing-wall",
+  ];
 
   const getTauriInvoke = () => {
     if (
@@ -31,13 +43,15 @@
   const App = {
     config: null,
     signature: "",
-    currentRoute: "lobby",
+    currentRoute: "programs",
     activeModule: null,
     toastTimer: null,
     shakeTimer: null,
     resetConfirmArmed: false,
     resetConfirmTimer: null,
     audioInitialized: false,
+    mediaBase: null,
+    muted: false,
     _refreshPromise: null,
     _navToken: 0,
     _pollTimer: null,
@@ -68,10 +82,16 @@
       });
 
       try {
+        await this.getMediaBaseUrl();
+      } catch (_err) {}
+
+      try {
         await this.loadConfig(false);
       } catch (err) {
         this.showFatal(err);
       }
+
+      this._navigateNow("programs");
 
       this._pollTimer = setInterval(() => {
         if (!document.hidden && this.config) this.refreshIfChanged({ silent: true });
@@ -93,6 +113,30 @@
         return Promise.resolve().then(() => window.PartyLocal.invoke(cmd, args));
       }
       return Promise.reject(new Error("离线后端未加载，无法读取配置"));
+    },
+
+    async getMediaBaseUrl() {
+      if (this.mediaBase) return this.mediaBase;
+      try {
+        const base = await this.invoke("get_media_base_url");
+        this.mediaBase = typeof base === "string" && base ? base : "../";
+      } catch (_err) {
+        this.mediaBase = "../";
+      }
+      return this.mediaBase;
+    },
+
+    resolveMediaUrl(relativePath) {
+      const raw = String(relativePath || "").trim();
+      if (!raw) return "";
+      if (/^https?:\/\//i.test(raw)) return raw;
+      const base = this.mediaBase || "../";
+      const encoded = raw
+        .split("/")
+        .filter((seg) => seg.length)
+        .map((seg) => encodeURIComponent(seg))
+        .join("/");
+      return base.endsWith("/") ? `${base}${encoded}` : `${base}/${encoded}`;
     },
 
     _setupKioskGuards() {
@@ -136,7 +180,9 @@
           if (this.activeModule && typeof this.activeModule.onEscape === "function") {
             if (this.activeModule.onEscape()) return;
           }
-          if (this.currentRoute !== "lobby") this.navigate("lobby");
+          if (GAME_ROUTES.includes(this.currentRoute) || this.currentRoute === "lottery") {
+            this.navigate("games");
+          }
         } else if (key === "F9" || (ctrl && e.shiftKey && lower === "h")) {
           e.preventDefault();
           this.reloadConfig(true);
@@ -149,14 +195,19 @@
 
     _bindShellControls() {
       const hostDrawer = document.getElementById("host-drawer");
-      this.bindTap(document.getElementById("btn-back-lobby"), () => {
-        if (window.AudioEngine) window.AudioEngine.playTap();
-        this.navigate("lobby");
+      document.querySelectorAll("#stage-nav .stage-tab").forEach((btn) => {
+        this.bindTap(btn, () => {
+          if (window.AudioEngine) window.AudioEngine.playTap();
+          this.navigate(btn.dataset.stage);
+        });
       });
-      this.bindTap(document.getElementById("btn-open-lottery"), () => {
+
+      this.bindTap(document.getElementById("btn-top-mute"), () => this.toggleMute());
+      this.bindTap(document.getElementById("btn-top-fullscreen"), () => {
         if (window.AudioEngine) window.AudioEngine.playTap();
-        this.navigate("lottery");
+        this.toggleFullscreen();
       });
+
       this.bindTap(document.getElementById("btn-host-drawer"), () => {
         if (window.AudioEngine) window.AudioEngine.playTap();
         this.updateHostDrawerInfo();
@@ -168,25 +219,24 @@
       this.bindTap(document.getElementById("btn-host-reload"), () => this.reloadConfig(true));
       this.bindTap(document.getElementById("btn-host-fullscreen"), () => this.toggleFullscreen());
       this.bindTap(document.getElementById("btn-host-open-dir"), () => this.openConfigDir());
+      this.bindTap(document.getElementById("btn-host-open-logs"), () => this.openLogDir());
+      this.bindTap(document.getElementById("btn-host-goto-games"), () => {
+        hostDrawer.classList.add("hidden");
+        this.navigate("games");
+      });
       this.bindTap(document.getElementById("btn-host-goto-lottery"), () => {
         hostDrawer.classList.add("hidden");
         this.navigate("lottery");
       });
 
       const muteBtn = document.getElementById("btn-host-mute");
-      this.bindTap(muteBtn, () => {
-        if (!window.AudioEngine) return;
-        const nextMuted = !window.AudioEngine.muted;
-        window.AudioEngine.setMuted(nextMuted);
-        muteBtn.textContent = nextMuted ? "音效：关" : "音效：开";
-        if (!nextMuted) window.AudioEngine.playTap();
-      });
+      this.bindTap(muteBtn, () => this.toggleMute());
 
       const volSlider = document.getElementById("host-vol-slider");
       const volVal = document.getElementById("host-vol-val");
-      volSlider.addEventListener("input", () => {
+      volSlider?.addEventListener("input", () => {
         const v = Number(volSlider.value);
-        volVal.textContent = `${v}%`;
+        if (volVal) volVal.textContent = `${v}%`;
         if (window.AudioEngine) window.AudioEngine.setVolume(v / 100);
       });
 
@@ -199,7 +249,7 @@
           this.resetConfirmTimer = setTimeout(() => {
             this.resetConfirmArmed = false;
             resetBtn.textContent = "清空测试中奖记录（自动备份）";
-          }, 3600);
+          }, 4200);
           return;
         }
         this.resetConfirmArmed = false;
@@ -346,14 +396,35 @@
         ? Math.max(0, Math.min(1, Number(s.default_volume)))
         : 0.82;
       window.AudioEngine.setVolume(vol);
-      window.AudioEngine.setMuted(!!s.default_muted);
+      this.setMuted(!!s.default_muted, { silent: true });
       this.audioInitialized = true;
       const slider = document.getElementById("host-vol-slider");
       const val = document.getElementById("host-vol-val");
-      const muteBtn = document.getElementById("btn-host-mute");
       if (slider) slider.value = String(Math.round(vol * 100));
       if (val) val.textContent = `${Math.round(vol * 100)}%`;
-      if (muteBtn) muteBtn.textContent = s.default_muted ? "音效：关" : "音效：开";
+    },
+
+    setMuted(muted, { silent = false } = {}) {
+      this.muted = !!muted;
+      if (window.AudioEngine) {
+        window.AudioEngine.setMuted(this.muted);
+        if (!this.muted && !silent) window.AudioEngine.playTap();
+      }
+      if (window.ProgramsModule && typeof window.ProgramsModule.setMuted === "function") {
+        window.ProgramsModule.setMuted(this.muted);
+      }
+      const muteBtn = document.getElementById("btn-host-mute");
+      if (muteBtn) muteBtn.textContent = this.muted ? "音效：关" : "音效：开";
+      const topMute = document.getElementById("btn-top-mute");
+      if (topMute) {
+        topMute.classList.toggle("is-muted", this.muted);
+        const wave = topMute.querySelector(".wave");
+        if (wave) wave.style.opacity = this.muted ? "0.18" : "1";
+      }
+    },
+
+    toggleMute() {
+      this.setMuted(!this.muted);
     },
 
     updateLobbyMeta() {
@@ -362,7 +433,7 @@
       const subtitle = document.getElementById("lobby-subtitle");
       if (title) title.textContent = s.event_title || "2027 元旦联欢会";
       if (subtitle) subtitle.textContent = s.event_subtitle || "";
-      document.title = `${s.event_title || "2027 元旦联欢会"} · 互动游园大厅`;
+      document.title = `${s.event_title || "2027 元旦联欢会"} · 国潮晚会大屏`;
     },
 
     getSettings() {
@@ -416,6 +487,11 @@
 
     getRoster() {
       return (this.config && this.config.roster) || [];
+    },
+
+    getPrograms() {
+      const list = (this.config && this.config.programs) || [];
+      return Array.isArray(list) ? list : [];
     },
 
     getActiveHistory() {
@@ -487,8 +563,8 @@
         } catch (_err) {}
         this.toast(
           restoreStock
-            ? "已自动备份并清空记录，奖品库存已恢复到初始值"
-            : "已自动备份并清空记录，库存保持不变",
+            ? "已自动备份并清空记录，库存已恢复、保底计数与累计抽数已清零"
+            : "已自动备份并清空记录，库存与保底保持不变",
           false
         );
       } catch (err) {
@@ -500,6 +576,15 @@
       try {
         const path = await this.invoke("open_config_dir");
         this.toast(`已打开配置目录：${path}`, false);
+      } catch (err) {
+        this.toast(String(err), true);
+      }
+    },
+
+    async openLogDir() {
+      try {
+        const path = await this.invoke("open_log_dir");
+        this.toast(`已打开日志目录：${path}`, false);
       } catch (err) {
         this.toast(String(err), true);
       }
@@ -526,7 +611,8 @@
       const stockEl = document.getElementById("status-stock");
       if (!stockEl) return;
       const pending = this.getPendingBlessings();
-      stockEl.textContent = `奖池剩余 ${this.getTotalStock()} 份 · 有效中奖 ${this.getActiveHistory().length} 份${
+      const programCount = this.getPrograms().filter((p) => p.enabled !== false).length;
+      stockEl.textContent = `节目 ${programCount} 个 · 奖池剩余 ${this.getTotalStock()} 份 · 有效中奖 ${this.getActiveHistory().length} 份${
         pending ? ` · 待审祈愿 ${pending} 条` : ""
       }`;
     },
@@ -542,16 +628,26 @@
         const s = this.config.state || {};
         const l = this.getLotterySettings();
         statsEl.textContent =
-          `词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 成语 ${(w.idiom_chain || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
+          `节目 ${this.getPrograms().length} 个 · 词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 成语 ${(w.idiom_chain || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
           `奖品 ${this.getPrizes().length} 种（余 ${this.getTotalStock()} 份） · 保底计数 SSR ${s.pity_since_ssr || 0}/${l.ssr_pity_threshold} · UR ${s.pity_since_ur || 0}/${l.ur_pity_threshold} · 最近备份 ${s.last_backup_at || "暂无"}`;
       }
     },
 
+    _updateStageNav(routeId) {
+      let active = "programs";
+      if (routeId === "lottery") active = "lottery";
+      else if (routeId === "games" || GAME_ROUTES.includes(routeId)) active = "games";
+      document.querySelectorAll("#stage-nav .stage-tab").forEach((btn) => {
+        btn.classList.toggle("active-tab", btn.dataset.stage === active);
+      });
+    },
+
     async navigate(routeId) {
+      const normalized = routeId === "lobby" ? "games" : routeId;
       const token = ++this._navToken;
       if (this.config) await this.refreshIfChanged({ silent: true });
       if (token !== this._navToken) return;
-      this._navigateNow(routeId);
+      this._navigateNow(normalized);
     },
 
     _navigateNow(routeId) {
@@ -564,45 +660,47 @@
       }
       this.activeModule = null;
       this.setDangerEdge(0, false);
-      if (window.FX) {
-        window.FX.setStarfield(false);
-        window.FX.clear();
-      }
+      if (window.FX) window.FX.clear();
+      document.getElementById("host-drawer")?.classList.add("hidden");
 
-      const lobby = document.getElementById("view-lobby");
-      const modView = document.getElementById("view-module");
-      const backBtn = document.getElementById("btn-back-lobby");
-      const hostBtn = document.getElementById("btn-host-drawer");
-      const fabBtn = document.getElementById("btn-open-lottery");
-      const statusBar = document.getElementById("lobby-status");
-
+      const viewPrograms = document.getElementById("view-programs");
+      const viewLobby = document.getElementById("view-lobby");
+      const viewModule = document.getElementById("view-module");
+      const modView = viewModule;
       modView.innerHTML = "";
       this.currentRoute = routeId;
+      this._updateStageNav(routeId);
 
-      if (routeId === "lobby") {
-        lobby.classList.remove("hidden");
-        modView.classList.add("hidden");
-        backBtn.classList.add("hidden");
-        hostBtn.classList.remove("hidden");
-        fabBtn.classList.remove("hidden");
-        statusBar.classList.remove("hidden");
+      viewPrograms.classList.add("hidden");
+      viewLobby.classList.add("hidden");
+      viewModule.classList.add("hidden");
+
+      if (routeId === "programs") {
+        viewPrograms.classList.remove("hidden");
+        const mod = window.ProgramsModule;
+        this.activeModule = mod;
+        if (mod && typeof mod.mount === "function") {
+          mod.mount(viewPrograms, this);
+        } else {
+          viewPrograms.innerHTML = `<div class="paper-card programs-empty"><h3>节目展演模块未加载</h3></div>`;
+        }
         this.updateStatusBar();
         return;
       }
 
-      lobby.classList.add("hidden");
-      modView.classList.remove("hidden");
-      backBtn.classList.remove("hidden");
-      hostBtn.classList.add("hidden");
-      fabBtn.classList.add("hidden");
-      statusBar.classList.add("hidden");
+      if (routeId === "games") {
+        viewLobby.classList.remove("hidden");
+        this.updateStatusBar();
+        return;
+      }
 
+      viewModule.classList.remove("hidden");
       this.activeModule = routeId === "lottery" ? window.LotteryModule : window.Games[routeId] || null;
       if (this.activeModule && typeof this.activeModule.mount === "function") {
         this.activeModule.mount(modView, this);
       } else {
-        this.toast("模块未找到，已返回大厅", true);
-        this._navigateNow("lobby");
+        this.toast("模块未找到，已返回互动游戏大厅", true);
+        this._navigateNow("games");
       }
     },
 
@@ -616,7 +714,7 @@
       clearTimeout(this.shakeTimer);
       this.shakeTimer = setTimeout(
         () => stage.classList.remove(cls),
-        level === "heavy" ? 540 : 200
+        level === "heavy" ? 620 : 240
       );
     },
 
@@ -651,7 +749,7 @@
       el.classList.toggle("error", !!isError);
       el.classList.add("show");
       clearTimeout(this.toastTimer);
-      this.toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 4200 : 2600);
+      this.toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 4600 : 2800);
     },
 
     shuffle(arr) {

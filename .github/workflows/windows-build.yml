@@ -19,6 +19,22 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
+      - name: Verify mirrored frontend assets
+        shell: bash
+        run: |
+          diff -u src/offline-backend.js src-admin/offline-backend.js
+          diff -u src/defaults.json src-admin/defaults.json
+          test -f scripts/启动晚会大屏.bat
+          test -f scripts/start-hall.ps1
+          test -f scripts/start-hall.sh
+
+      - name: Verify JS syntax
+        shell: bash
+        run: |
+          for f in src/*.js src/games/*.js src-admin/*.js; do
+            node --check "$f"
+          done
+
       - name: Run workspace tests
         run: cargo test --workspace --locked
 

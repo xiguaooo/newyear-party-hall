@@ -1,13 +1,17 @@
 use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use party_core::backup::*;
+use party_core::bundle::*;
 use party_core::export::*;
 use party_core::lottery::*;
+use party_core::media::*;
 use party_core::models::*;
 use party_core::storage::*;
 use serde::Serialize;
@@ -500,4 +504,274 @@ fn concurrent_draws_never_oversell() {
     assert_eq!(payload.prizes[0].stock, 0);
     assert_eq!(payload.history.len(), 5);
     assert_eq!(payload.state.total_draws, 5);
+}
+
+fn sample_program(id: &str, media_type: &str, media_path: &str) -> Program {
+    Program {
+        id: id.into(),
+        order: 1,
+        title: "开场大片".into(),
+        author: "宣传委员 · 全班供稿".into(),
+        category: "视频".into(),
+        duration: "03:45".into(),
+        description: "记录精彩瞬间".into(),
+        media_type: media_type.into(),
+        media_path: media_path.into(),
+        cover_path: String::new(),
+        enabled: true,
+    }
+}
+
+#[test]
+fn programs_config_roundtrip_and_validation() {
+    let tmp = TempDir::new("programs");
+    let config = tmp.path().join("config");
+    let payload = load_config_in_dir(&config).unwrap();
+    assert!(payload.programs.is_empty());
+    assert!(config.join("programs.json").is_file());
+
+    let programs = vec![
+        sample_program("prog_001", "video", "media/videos/prog_001.mp4"),
+        Program {
+            id: "prog_002".into(),
+            order: 2,
+            title: "诗朗诵".into(),
+            media_type: "none".into(),
+            ..Program::default()
+        },
+    ];
+    let saved = save_programs_in_dir(&config, programs).unwrap();
+    assert_eq!(saved.programs.len(), 2);
+    assert_eq!(saved.programs[0].media_path, "media/videos/prog_001.mp4");
+    assert_eq!(saved.programs[1].media_type, "none");
+    assert!(validate_config_in_dir(&config).ok);
+
+    let traversal = vec![sample_program("bad", "video", "../outside.mp4")];
+    assert!(save_programs_in_dir(&config, traversal).is_err());
+    let absolute = vec![sample_program("bad2", "video", "/etc/passwd")];
+    assert!(save_programs_in_dir(&config, absolute).is_err());
+    let wrong_root = vec![sample_program("bad3", "video", "videos/prog.mp4")];
+    assert!(save_programs_in_dir(&config, wrong_root).is_err());
+    let bad_type = vec![Program {
+        id: "bad4".into(),
+        title: "坏类型".into(),
+        media_type: "gif".into(),
+        ..Program::default()
+    }];
+    assert!(save_programs_in_dir(&config, bad_type).is_err());
+    // Failed saves must not clobber the previously saved valid program list.
+    assert_eq!(load_config_in_dir(&config).unwrap().programs.len(), 2);
+}
+
+#[test]
+fn import_media_copies_into_media_and_blocks_traversal() {
+    let tmp = TempDir::new("import_media");
+    let deploy = tmp.path().join("deploy");
+    let config = deploy.join("config");
+    let source = tmp.path().join("开场素材.mp4");
+    fs::write(&source, b"fake-video-content").unwrap();
+
+    let imported = import_media_file(&config, source.to_str().unwrap(), "video", Some("prog_001")).unwrap();
+    assert_eq!(imported.media_path, "media/videos/prog_001.mp4");
+    assert!(deploy.join("media/videos/prog_001.mp4").is_file());
+    assert_eq!(imported.size_bytes, 18);
+
+    let second = import_media_file(&config, source.to_str().unwrap(), "video", Some("prog_001")).unwrap();
+    assert_eq!(second.media_path, "media/videos/prog_001_2.mp4");
+
+    let cover_src = tmp.path().join("cover.jpg");
+    fs::write(&cover_src, b"cover-bytes").unwrap();
+    let cover = import_media_file(&config, cover_src.to_str().unwrap(), "cover", Some("prog_001")).unwrap();
+    assert_eq!(cover.media_path, "media/covers/prog_001.jpg");
+
+    let bad_ext = tmp.path().join("evil.exe");
+    fs::write(&bad_ext, b"nope").unwrap();
+    assert!(import_media_file(&config, bad_ext.to_str().unwrap(), "video", None).is_err());
+    assert!(import_media_file(&config, source.to_str().unwrap(), "unknown", None).is_err());
+
+    assert!(resolve_media_path(&config, "media/../config/settings.json").is_err());
+    assert!(resolve_media_path(&config, "/etc/passwd").is_err());
+    assert!(resolve_media_path(&config, "config/settings.json").is_err());
+    assert!(resolve_media_path(&config, "media\\videos\\a.mp4").is_err());
+    assert!(resolve_media_path(&config, "media/videos/prog_001.mp4").is_ok());
+
+    #[cfg(unix)]
+    {
+        let outside = tmp.path().join("outside.mp4");
+        fs::write(&outside, b"secret").unwrap();
+        std::os::unix::fs::symlink(&outside, deploy.join("media/videos/link.mp4")).unwrap();
+        assert!(resolve_media_path(&config, "media/videos/link.mp4").is_err());
+    }
+}
+
+#[test]
+fn export_deploy_bundle_packages_config_media_scripts() {
+    let tmp = TempDir::new("bundle");
+    let deploy = tmp.path().join("deploy");
+    let config = deploy.join("config");
+    ensure_config_files(&config).unwrap();
+    fs::create_dir_all(deploy.join("media/videos")).unwrap();
+    fs::create_dir_all(deploy.join("media/covers")).unwrap();
+    fs::write(deploy.join("media/videos/prog_001.mp4"), b"video-bytes").unwrap();
+    fs::write(deploy.join("media/covers/prog_001.jpg"), b"cover-bytes").unwrap();
+    fs::write(deploy.join("media/videos/unused.mp4"), b"unused").unwrap();
+    fs::write(deploy.join("newyear-party-hall.exe"), b"fake-exe").unwrap();
+
+    let mut program = sample_program("prog_001", "video", "media/videos/prog_001.mp4");
+    program.cover_path = "media/covers/prog_001.jpg".into();
+    save_programs_in_dir(&config, vec![program]).unwrap();
+
+    let preflight = check_program_media_in_dir(&config).unwrap();
+    assert!(preflight.missing.is_empty(), "{:?}", preflight.missing);
+
+    let out_root = tmp.path().join("out");
+    let report = export_deploy_bundle(&config, &out_root).unwrap();
+    let bundle = out_root.join("NewYearParty_2027_Bundle");
+    assert_eq!(PathBuf::from(&report.bundle_dir), bundle);
+    for name in CONFIG_FILES {
+        assert!(bundle.join("config").join(name).is_file(), "missing bundle config {name}");
+    }
+    let bundle_programs: Vec<Program> = read_json_file(&bundle.join("config/programs.json")).unwrap();
+    assert_eq!(bundle_programs.len(), 1);
+    assert_eq!(bundle_programs[0].id, "prog_001");
+    assert!(bundle.join("media/videos/prog_001.mp4").is_file());
+    assert!(bundle.join("media/covers/prog_001.jpg").is_file());
+    assert!(!bundle.join("media/videos/unused.mp4").exists());
+    assert!(bundle.join("logs").is_dir());
+    assert!(bundle.join("启动晚会大屏.bat").is_file());
+    assert!(bundle.join("start-hall.ps1").is_file());
+    assert!(bundle.join("start-hall.sh").is_file());
+    assert!(bundle.join("使用说明.txt").is_file());
+    assert!(bundle.join("newyear-party-hall.exe").is_file());
+    assert_eq!(report.config_files, CONFIG_FILES.len() as u32);
+    assert!(report.exe_bundled);
+    assert_eq!(report.copied_media.len(), 2);
+
+    // Missing enabled media must be surfaced by both preflight and export.
+    let missing = vec![sample_program("prog_missing", "audio", "media/audio/nope.mp3")];
+    save_programs_in_dir(&config, missing).unwrap();
+    let preflight = check_program_media_in_dir(&config).unwrap();
+    assert_eq!(preflight.missing.len(), 1);
+    assert_eq!(preflight.missing[0].path, "media/audio/nope.mp3");
+    let report2 = export_deploy_bundle(&config, &out_root).unwrap();
+    assert_eq!(report2.missing_media.len(), 1);
+    assert!(report2.warnings.iter().any(|w| w.contains("缺失")));
+}
+
+fn http_request(port: u16, request: &str) -> Vec<u8> {
+    let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    response
+}
+
+#[test]
+fn media_server_serves_range_206_and_blocks_traversal() {
+    let tmp = TempDir::new("media_server");
+    let deploy = tmp.path().join("deploy");
+    let config = deploy.join("config");
+    ensure_config_files(&config).unwrap();
+    fs::create_dir_all(deploy.join("media/videos")).unwrap();
+    let payload: Vec<u8> = (b'0'..=b'z').collect();
+    fs::write(deploy.join("media/videos/clip.mp4"), &payload).unwrap();
+
+    let server = MediaServer::start(deploy.clone()).unwrap();
+    let base = server.base_url();
+    assert!(base.starts_with("http://127.0.0.1:"));
+    let port: u16 = base
+        .trim_start_matches("http://127.0.0.1:")
+        .trim_end_matches('/')
+        .parse()
+        .unwrap();
+
+    let response = http_request(
+        port,
+        "GET /media/videos/clip.mp4 HTTP/1.1\r\nHost: localhost\r\nRange: bytes=5-9\r\nConnection: close\r\n\r\n",
+    );
+    let text = String::from_utf8_lossy(&response).to_string();
+    let (head, body) = text.split_once("\r\n\r\n").unwrap();
+    assert!(head.starts_with("HTTP/1.1 206 Partial Content"), "{head}");
+    assert!(head.contains("Content-Range: bytes 5-9/"), "{head}");
+    assert!(head.contains("Content-Type: video/mp4"), "{head}");
+    assert!(head.contains("Accept-Ranges: bytes"), "{head}");
+    assert!(head.contains("Access-Control-Allow-Origin: *"), "{head}");
+    assert_eq!(body.as_bytes(), &payload[5..=9]);
+
+    let full = http_request(
+        port,
+        "GET /media/videos/clip.mp4 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    );
+    let full_text = String::from_utf8_lossy(&full).to_string();
+    let (full_head, full_body) = full_text.split_once("\r\n\r\n").unwrap();
+    assert!(full_head.starts_with("HTTP/1.1 200 OK"), "{full_head}");
+    assert_eq!(full_body.as_bytes(), payload.as_slice());
+
+    let forbidden = http_request(
+        port,
+        "GET /media/../config/settings.json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    );
+    let forbidden_text = String::from_utf8_lossy(&forbidden);
+    assert!(forbidden_text.starts_with("HTTP/1.1 403"), "{forbidden_text}");
+
+    let wrong_dir = http_request(
+        port,
+        "GET /config/settings.json HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    );
+    assert!(String::from_utf8_lossy(&wrong_dir).starts_with("HTTP/1.1 403"));
+
+    let missing = http_request(
+        port,
+        "GET /media/videos/none.mp4 HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n",
+    );
+    assert!(String::from_utf8_lossy(&missing).starts_with("HTTP/1.1 404"));
+}
+
+#[test]
+fn reset_history_restore_stock_clears_pity_and_total_draws() {
+    let tmp = TempDir::new("reset_pity");
+    ensure_config_files(tmp.path()).unwrap();
+    set_prizes(tmp.path(), vec![prize("p", Rarity::SSR, 3, 1)]);
+    draw_batch_in_dir(tmp.path(), "测试", 2, None).unwrap();
+    let before = load_config_in_dir(tmp.path()).unwrap();
+    assert!(before.state.total_draws > 0);
+    assert!(before.state.pity_since_ssr > 0 || before.state.pity_since_ur > 0);
+
+    let payload = reset_history_in_dir(tmp.path(), true).unwrap();
+    assert_eq!(payload.state.pity_since_ssr, 0);
+    assert_eq!(payload.state.pity_since_ur, 0);
+    assert_eq!(payload.state.total_draws, 0);
+
+    let raw: State = read_json_file(&tmp.path().join("state.json")).unwrap();
+    assert_eq!(raw.pity_since_ssr, 0);
+    assert_eq!(raw.pity_since_ur, 0);
+    assert_eq!(raw.total_draws, 0);
+
+    // Without restore_stock, history is cleared but state/pity stays untouched.
+    draw_single_in_dir(tmp.path(), "测试", None).unwrap();
+    let kept = reset_history_in_dir(tmp.path(), false).unwrap();
+    assert!(kept.history.is_empty());
+    assert_eq!(kept.state.total_draws, 1);
+}
+
+#[test]
+fn csv_exports_prefix_formula_injection() {
+    let tmp = TempDir::new("csv_inject");
+    ensure_config_files(tmp.path()).unwrap();
+    let mut p = prize("p", Rarity::R, 1, 1);
+    p.name = "-恶意奖品".into();
+    set_prizes(tmp.path(), vec![p]);
+    draw_single_in_dir(tmp.path(), "测试", Some("=1+1")).unwrap();
+    add_blessing_in_dir(tmp.path(), "@作者", "=cmd|' /C calc'!A0", "加号", None, true).unwrap();
+
+    let history_path = export_history_csv_in_dir(tmp.path()).unwrap();
+    let text = fs::read_to_string(&history_path).unwrap();
+    assert!(text.contains("'=1+1"), "{text}");
+    assert!(text.contains("'-恶意奖品"), "{text}");
+
+    let blessing_path = export_blessings_csv_in_dir(tmp.path()).unwrap();
+    let blessing_text = fs::read_to_string(&blessing_path).unwrap();
+    assert!(blessing_text.contains("'@作者"), "{blessing_text}");
+    assert!(blessing_text.contains(",'=cmd|' /C calc'!A0,"), "{blessing_text}");
 }

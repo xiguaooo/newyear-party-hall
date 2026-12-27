@@ -313,6 +313,52 @@
     playTeamBuzz(teamIdx = 0) {
       this.playBuzzer(teamIdx);
     }
+
+    playWheelStop() {
+      this._tone("sine", 120, 44, 0.24, 0.32, 0);
+      this._tone("triangle", 880, 880, 0.3, 0.2, 0.02);
+      this._tone("sine", 1318.5, 1318.5, 0.42, 0.16, 0.06);
+      this._noise("highpass", 3200, 1400, 1.3, 0.22, 0.12, 0.02);
+    }
+
+    playCoinBurst() {
+      const freqs = [1318.5, 1567.98, 1975.53, 2637.02];
+      freqs.forEach((f, idx) => {
+        this._tone("triangle", f, f * 0.98, 0.16, 0.1, idx * 0.03);
+        this._tone("sine", f * 1.5, f * 1.4, 0.12, 0.06, idx * 0.03 + 0.01);
+      });
+      this._noise("bandpass", 4200, 2600, 2.4, 0.16, 0.08, 0);
+    }
+
+    playAnnouncerChime() {
+      [523.25, 659.25, 783.99].forEach((f, idx) => {
+        this._tone("sine", f, f, 0.5, 0.14, idx * 0.11);
+        this._tone("triangle", f * 2, f * 2, 0.32, 0.05, idx * 0.11 + 0.02);
+      });
+    }
+
+    playProgramOpen() {
+      this._noise("bandpass", 260, 1800, 1.7, 0.4, 0.2, 0);
+      this._tone("sine", 330, 660, 0.34, 0.12, 0.04);
+      this._tone("triangle", 523.25, 783.99, 0.42, 0.1, 0.12);
+    }
+
+    playShockwave() {
+      this._tone("sawtooth", 190, 32, 0.58, 0.32, 0);
+      this._tone("sine", 120, 26, 0.8, 0.46, 0);
+      this._noise("lowpass", 1800, 140, 0.8, 0.75, 0.36, 0.02);
+    }
+
+    playMegaFanfare(rarity = "UR") {
+      this.playRarityReveal(rarity);
+      if (rarity === "UR" || rarity === "SSR") {
+        const base = rarity === "UR" ? 261.63 : 329.63;
+        [1, 1.25, 1.5, 2, 2.5, 3].forEach((ratio, idx) => {
+          this._tone("triangle", base * ratio, base * ratio, 0.5, 0.16, 0.25 + idx * 0.07);
+          this._tone("sine", base * ratio * 2, base * ratio * 2, 0.36, 0.07, 0.27 + idx * 0.07);
+        });
+      }
+    }
   }
 
   window.AudioEngine = new SoundEngine();

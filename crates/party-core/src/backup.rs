@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::models::*;
 use crate::storage::{
-    commit_files, ensure_config_files, load_config_in_dir, read_stored, serialize_pretty,
-    write_bytes_atomic, write_json_atomic, StoredFiles,
+    commit_files, ensure_config_files, full_validation, load_config_in_dir, read_stored,
+    serialize_pretty, write_bytes_atomic, write_json_atomic, StoredFiles,
 };
 
 const MANIFEST_FILE: &str = "_backup.json";
@@ -226,14 +226,7 @@ pub fn restore_backup_in_dir(dir: &Path, name: &str) -> Result<AppConfigPayload,
         return Err("备份快照不能是符号链接".into());
     }
     let mut restored = read_snapshot(&snapshot)?;
-    let report = validate_all(
-        &restored.settings,
-        &restored.prizes,
-        &restored.words,
-        &restored.roster,
-        &restored.history,
-        &restored.blessings,
-    );
+    let report = full_validation(&restored);
     if !report.ok {
         return Err(format!("备份内容校验未通过：{}", report.errors.join("；")));
     }
@@ -251,6 +244,7 @@ pub fn restore_backup_in_dir(dir: &Path, name: &str) -> Result<AppConfigPayload,
         ("history.json", serialize_pretty(&restored.history)?),
         ("blessings.json", serialize_pretty(&restored.blessings)?),
         ("roster.json", serialize_pretty(&restored.roster)?),
+        ("programs.json", serialize_pretty(&restored.programs)?),
     ];
     commit_files(dir, files)?;
     load_config_in_dir(dir)
@@ -265,10 +259,15 @@ pub fn reset_history_in_dir(dir: &Path, restore_stock: bool) -> Result<AppConfig
         for prize in &mut stored.prizes {
             prize.stock = prize.initial_stock;
         }
+        // Restoring stock starts a fresh event: clear pity progress and total draws too.
+        stored.state.pity_since_ssr = 0;
+        stored.state.pity_since_ur = 0;
+        stored.state.total_draws = 0;
     }
     let mut files = vec![("history.json", serialize_pretty(&stored.history)?)];
     if restore_stock {
         files.push(("prizes.json", serialize_pretty(&stored.prizes)?));
+        files.push(("state.json", serialize_pretty(&stored.state)?));
     }
     commit_files(dir, files)?;
     load_config_in_dir(dir)

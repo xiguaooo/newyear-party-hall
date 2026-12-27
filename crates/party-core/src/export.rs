@@ -8,11 +8,20 @@ use crate::storage::{ensure_config_files, read_stored, write_bytes_atomic};
 pub const UTF8_BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
 fn csv_cell(value: &str) -> String {
-    let must_quote = value.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r'));
-    if must_quote {
-        format!("\"{}\"", value.replace('"', "\"\""))
+    let first = value.trim_start().chars().next();
+    let is_formula = matches!(first, Some('=') | Some('+') | Some('-') | Some('@'));
+    let owned;
+    let text = if is_formula {
+        owned = format!("'{value}");
+        owned.as_str()
     } else {
-        value.to_string()
+        value
+    };
+    let must_quote = text.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r'));
+    if must_quote {
+        format!("\"{}\"", text.replace('"', "\"\""))
+    } else {
+        text.to_string()
     }
 }
 

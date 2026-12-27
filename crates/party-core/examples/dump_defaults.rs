@@ -9,6 +9,7 @@ fn main() {
         "history": Vec::<HistoryEntry>::new(),
         "blessings": Vec::<Blessing>::new(),
         "roster": Vec::<RosterMember>::new(),
+        "programs": defaults::programs(),
     });
     println!("{}", serde_json::to_string_pretty(&value).unwrap());
 }

@@ -325,6 +325,9 @@ pub fn ensure_config_files(dir: &Path) -> Result<(), String> {
             serialize_pretty(&Vec::<RosterMember>::new())?,
         ));
     }
+    if !dir.join("programs.json").exists() {
+        missing.push(("programs.json", serialize_pretty(&defaults::programs())?));
+    }
     commit_files(dir, missing)
 }
 
@@ -337,6 +340,17 @@ pub struct StoredFiles {
     pub history: Vec<HistoryEntry>,
     pub blessings: Vec<Blessing>,
     pub roster: Vec<RosterMember>,
+    pub programs: Vec<Program>,
+}
+
+fn read_programs_file(dir: &Path) -> Result<Vec<Program>, String> {
+    let path = dir.join("programs.json");
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let mut programs: Vec<Program> = read_json_file(&path)?;
+    normalize_loaded_programs(&mut programs);
+    Ok(programs)
 }
 
 pub fn read_stored(dir: &Path) -> Result<StoredFiles, String> {
@@ -350,11 +364,12 @@ pub fn read_stored(dir: &Path) -> Result<StoredFiles, String> {
         history: read_json_file(&dir.join("history.json"))?,
         blessings: read_json_file(&dir.join("blessings.json"))?,
         roster: read_json_file(&dir.join("roster.json"))?,
+        programs: read_programs_file(dir)?,
     })
 }
 
-fn payload_from(dir: &Path, stored: StoredFiles) -> AppConfigPayload {
-    let report = validate_all(
+pub fn full_validation(stored: &StoredFiles) -> ValidationReport {
+    let base = validate_all(
         &stored.settings,
         &stored.prizes,
         &stored.words,
@@ -362,6 +377,11 @@ fn payload_from(dir: &Path, stored: StoredFiles) -> AppConfigPayload {
         &stored.history,
         &stored.blessings,
     );
+    merge_validation(base, validate_programs(&stored.programs))
+}
+
+fn payload_from(dir: &Path, stored: StoredFiles) -> AppConfigPayload {
+    let report = full_validation(&stored);
     let mut warnings = Vec::new();
     warnings.extend(report.errors.iter().cloned());
     warnings.extend(report.warnings.iter().cloned());
@@ -373,6 +393,7 @@ fn payload_from(dir: &Path, stored: StoredFiles) -> AppConfigPayload {
         history: stored.history,
         blessings: stored.blessings,
         roster: stored.roster,
+        programs: stored.programs,
         config_dir: fs::canonicalize(dir)
             .unwrap_or_else(|_| dir.to_path_buf())
             .to_string_lossy()
@@ -404,14 +425,7 @@ pub fn validate_config_in_dir(dir: &Path) -> ValidationReport {
         };
     }
     match read_stored(dir) {
-        Ok(stored) => validate_all(
-            &stored.settings,
-            &stored.prizes,
-            &stored.words,
-            &stored.roster,
-            &stored.history,
-            &stored.blessings,
-        ),
+        Ok(stored) => full_validation(&stored),
         Err(err) => ValidationReport {
             ok: false,
             errors: vec![err.clone()],
@@ -527,6 +541,16 @@ pub fn save_roster_in_dir(
     reject_errors(errors_for(&report, &["roster"]))?;
     let bytes = serialize_pretty(&roster)?;
     commit_files(dir, vec![("roster.json", bytes)])?;
+    load_config_in_dir(dir)
+}
+
+pub fn save_programs_in_dir(dir: &Path, mut programs: Vec<Program>) -> Result<AppConfigPayload, String> {
+    ensure_config_files(dir)?;
+    normalize_loaded_programs(&mut programs);
+    let report = validate_programs(&programs);
+    reject_errors(errors_for(&report, &["programs"]))?;
+    let bytes = serialize_pretty(&programs)?;
+    commit_files(dir, vec![("programs.json", bytes)])?;
     load_config_in_dir(dir)
 }
 

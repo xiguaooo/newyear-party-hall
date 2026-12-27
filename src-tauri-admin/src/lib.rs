@@ -1,15 +1,27 @@
+use std::path::Path;
+
 use party_core::backup::{
     create_backup_in_dir, list_backups_in_dir, reset_history_in_dir, restore_backup_in_dir,
 };
+use party_core::bundle::{
+    check_program_media_in_dir, export_deploy_bundle as export_bundle_in_dir, BundleReport,
+    ProgramsMediaReport,
+};
 use party_core::export::{export_blessings_csv_in_dir, export_history_csv_in_dir};
+use party_core::logging::append_app_log;
 use party_core::lottery::{undo_draw_by_id_in_dir, undo_last_draw_in_dir};
+use party_core::media::{
+    import_media_file as import_media_in_dir, party_root_for_config_dir, ImportedMedia,
+    MediaServer,
+};
 use party_core::models::*;
 use party_core::storage::{
     add_blessing_in_dir, clear_blessings_in_dir, config_signature as read_config_signature,
     delete_blessing_in_dir, ensure_config_files, load_config_in_dir, open_in_file_manager,
     pick_random_member_in_dir, reset_pity_state_in_dir, resolve_default_config_dir,
-    restock_prizes_in_dir, save_prizes_in_dir, save_roster_in_dir, save_settings_in_dir,
-    save_words_in_dir, toggle_blessing_approved_in_dir, validate_config_in_dir, ConfigLock,
+    restock_prizes_in_dir, save_prizes_in_dir, save_programs_in_dir, save_roster_in_dir,
+    save_settings_in_dir, save_words_in_dir, toggle_blessing_approved_in_dir,
+    validate_config_in_dir, ConfigLock,
 };
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{Emitter, Manager, State};
@@ -59,6 +71,82 @@ fn save_words(words: WordsConfig, lock: Lock<'_>) -> Result<AppConfigPayload, St
 #[tauri::command]
 fn save_roster(roster: Vec<RosterMember>, lock: Lock<'_>) -> Result<AppConfigPayload, String> {
     lock.run(|dir| save_roster_in_dir(dir, roster))
+}
+
+#[tauri::command]
+fn save_programs(programs: Vec<Program>, lock: Lock<'_>) -> Result<AppConfigPayload, String> {
+    lock.run(|dir| save_programs_in_dir(dir, programs))
+}
+
+#[tauri::command]
+fn import_media(
+    source_path: String,
+    kind: String,
+    stem: Option<String>,
+    lock: Lock<'_>,
+) -> Result<ImportedMedia, String> {
+    lock.run(|dir| import_media_in_dir(dir, &source_path, &kind, stem.as_deref()))
+}
+
+#[tauri::command]
+fn check_program_media(lock: Lock<'_>) -> Result<ProgramsMediaReport, String> {
+    lock.run(check_program_media_in_dir)
+}
+
+#[tauri::command]
+fn export_deploy_bundle(output_dir: String, lock: Lock<'_>) -> Result<BundleReport, String> {
+    let trimmed = output_dir.trim();
+    if trimmed.is_empty() {
+        return Err("请先选择输出文件夹".into());
+    }
+    lock.run(|dir| {
+        let report = export_bundle_in_dir(dir, Path::new(trimmed));
+        match &report {
+            Ok(info) => append_app_log(
+                dir,
+                &format!(
+                    "导出 U 盘部署包：{}（媒体 {} 个，缺失 {} 个）",
+                    info.bundle_dir,
+                    info.copied_media.len(),
+                    info.missing_media.len()
+                ),
+            ),
+            Err(err) => append_app_log(dir, &format!("导出 U 盘部署包失败：{err}")),
+        }
+        report
+    })
+}
+
+#[tauri::command]
+fn pick_folder() -> Result<Option<String>, String> {
+    Ok(rfd::FileDialog::new()
+        .set_title("选择 U 盘部署包输出文件夹")
+        .pick_folder()
+        .map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn pick_media_file(kind: String) -> Result<Option<String>, String> {
+    let dialog = rfd::FileDialog::new().set_title("选择要导入的媒体文件");
+    let dialog = match kind.as_str() {
+        "video" => dialog.add_filter("视频文件", &["mp4", "webm", "mov", "mkv", "m4v", "avi"]),
+        "audio" => dialog.add_filter("音频文件", &["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"]),
+        "cover" => dialog.add_filter("封面图片", &["jpg", "jpeg", "png", "webp", "gif"]),
+        _ => dialog,
+    };
+    Ok(dialog
+        .pick_file()
+        .map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn get_media_base_url(
+    lock: Lock<'_>,
+    media: State<'_, MediaServer>,
+) -> Result<String, String> {
+    let dir = lock.current_dir()?;
+    media.set_root(party_root_for_config_dir(&dir));
+    Ok(media.base_url())
 }
 
 #[tauri::command]
@@ -184,7 +272,18 @@ pub fn run() {
             if let Err(err) = lock.run(|dir| ensure_config_files(dir)) {
                 eprintln!("[PartyConfigTool] 初始化 config/ 失败: {err}");
             }
+            let media_root = lock
+                .current_dir()
+                .map(|dir| party_root_for_config_dir(&dir))
+                .unwrap_or_else(|_| {
+                    std::env::current_dir()
+                        .map(|cwd| cwd.join("config"))
+                        .map(|c| party_root_for_config_dir(&c))
+                        .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                });
+            let media = MediaServer::start(media_root).expect("启动配置端本地媒体服务失败");
             app.manage(lock);
+            app.manage(media);
 
             let open_item =
                 MenuItem::with_id(app, "open-config-dir", "打开配置目录", true, None::<&str>)?;
@@ -228,6 +327,13 @@ pub fn run() {
             save_prizes,
             save_words,
             save_roster,
+            save_programs,
+            import_media,
+            check_program_media,
+            export_deploy_bundle,
+            pick_folder,
+            pick_media_file,
+            get_media_base_url,
             restock_prizes,
             reset_pity_state,
             undo_last_draw,
