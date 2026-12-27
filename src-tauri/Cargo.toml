@@ -1,6 +1,6 @@
 [package]
 name = "newyear-party-hall"
-version = "1.0.0"
+version = "2.0.0"
 description = "Class New Year Party Big-Screen Interactive Game Hall & Lottery"
 authors = ["Class New Year Party Team"]
 edition = "2021"
@@ -14,14 +14,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+party-core = { path = "../crates/party-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rand = "0.8"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
-
-[profile.release]
-panic = "abort"
-codegen-units = 1
-lto = true
-opt-level = "s"
-strip = true

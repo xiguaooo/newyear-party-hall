@@ -1,4 +1,13 @@
-src-tauri/target/
+/target/
+/src-tauri/target/
+/src-tauri-admin/target/
+src-tauri/gen/
+src-tauri-admin/gen/
 node_modules/
 .DS_Store
 *.log
+
+# 运行期生成的本地配置、备份、导出与锁文件
+/config/
+.backup/
+

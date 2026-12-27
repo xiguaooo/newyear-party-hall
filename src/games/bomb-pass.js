@@ -1,7 +1,5 @@
 /* ============================================================
- * games/bomb-pass.js — 拆弹传话（全场传递紧张互动）
- * 严格约束：真实爆炸时间随机隐藏在 15~45 秒之间，
- * 界面绝对不显示精确倒计时数字！仅用心跳音效与引信脉冲制造压迫感
+ * games/bomb-pass.js — 击鼓传福（隐藏随机时长，不显示倒计时）
  * ============================================================ */
 (function () {
   "use strict";
@@ -11,28 +9,176 @@
     app: null,
     deck: [],
     topic: "",
-    armed: false,
+    running: false,
     startTime: 0,
     durationMs: 30000,
     beatTimer: null,
     boomTimer: null,
+    round: 0,
+    settings: { min: 15, max: 45 },
 
     mount(container, app) {
       this.container = container;
       this.app = app;
-      this.deck = this.app.shuffle(this.app.getWords().bomb_pass || ["说出一个两个字的水果"]);
-      this.topic = this.deck.pop() || "说出一个两个字的水果";
+      const g = app.getGameSettings();
+      this.settings = { min: g.bomb_pass_min_sec, max: g.bomb_pass_max_sec };
+      this.deck = app.shuffle(app.getWords().bomb_pass || []);
+      this.round = 0;
       this.render();
+      this._pickTopic();
+      this._updateUI();
     },
 
     unmount() {
       this._stopAll();
-      if (this.app) this.app.setDangerEdge(0, false);
       this.container = null;
     },
 
+    render() {
+      this.container.innerHTML = `
+        <div class="module-topbar">
+          <div class="module-title">击鼓传福 · 全班传递</div>
+          <div class="topbar-group">
+            <button id="bp-btn-next" class="pill-btn" type="button">换一个话题</button>
+            <button id="bp-btn-lottery" class="pill-btn active-tab" type="button">去抽奖</button>
+          </div>
+        </div>
+        <div class="bp-wrap">
+          <div class="paper-card bp-stage">
+            <div class="bp-topic-label">传福话题</div>
+            <div class="bp-topic" id="bp-topic"></div>
+            <div class="bp-drum-shell">
+              <div class="bp-pulse-ring ring-a"></div>
+              <div class="bp-pulse-ring ring-b"></div>
+              <svg class="bp-drum" id="bp-drum" viewBox="0 0 240 220" aria-hidden="true">
+                <defs>
+                  <radialGradient id="bpDrumFace" cx="42%" cy="36%" r="70%">
+                    <stop offset="0%" stop-color="#fff3d6" />
+                    <stop offset="70%" stop-color="#f5d58a" />
+                    <stop offset="100%" stop-color="#d9a63c" />
+                  </radialGradient>
+                  <linearGradient id="bpDrumBody" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#d92d20" />
+                    <stop offset="100%" stop-color="#7e1717" />
+                  </linearGradient>
+                </defs>
+                <ellipse cx="120" cy="178" rx="88" ry="24" fill="#5c0d0d" opacity="0.55" />
+                <path d="M34 86 Q120 138 206 86 L198 162 Q120 208 42 162 Z" fill="url(#bpDrumBody)" stroke="#b47d1e" stroke-width="5" />
+                <ellipse cx="120" cy="84" rx="86" ry="50" fill="url(#bpDrumFace)" stroke="#b47d1e" stroke-width="6" />
+                <ellipse cx="120" cy="84" rx="68" ry="37" fill="none" stroke="#c82828" stroke-width="3" opacity="0.55" />
+                <text x="120" y="100" text-anchor="middle" font-size="48" font-weight="900" fill="#a3261f">福</text>
+                <g fill="#d9a63c">
+                  <circle cx="52" cy="116" r="5" /><circle cx="188" cy="116" r="5" />
+                  <circle cx="70" cy="150" r="5" /><circle cx="170" cy="150" r="5" />
+                  <circle cx="120" cy="184" r="6" />
+                </g>
+              </svg>
+            </div>
+            <div class="bp-status" id="bp-status">鼓声还没开始，准备好把福袋传给身边的同学。</div>
+            <button id="bp-btn-start" class="btn-gold bp-start-btn" type="button">开始击鼓</button>
+          </div>
+          <div class="paper-card bp-rules">
+            <h3>怎么玩</h3>
+            <p>1. 全班围成一圈，把福袋按顺序传给下一位同学。</p>
+            <p>2. 鼓声会随机持续一段时间，屏幕上不会显示剩余秒数。</p>
+            <p>3. 鼓声停下时，福袋在谁手里，谁就是今天的传福幸运星。</p>
+            <p>4. 幸运星可以送大家一句新年祝福，或者到抽奖区试试手气。</p>
+            <div class="bp-round tabular" id="bp-round">第 1 轮</div>
+          </div>
+        </div>
+        <div id="bp-modal" class="overlay-modal hidden" role="dialog" aria-modal="true">
+          <div class="modal-card">
+            <div class="seal-badge">福到</div>
+            <h2 class="modal-title">鼓停福到！</h2>
+            <p class="modal-text">请手持福袋的同学站起来，你就是今天的传福幸运星！把这份好运和祝福送给全班吧。</p>
+            <div class="modal-actions">
+              <button id="bp-btn-again" class="btn-outline" type="button">换题再传一轮</button>
+              <button id="bp-btn-modal-lottery" class="btn-gold" type="button">去抽奖 →</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      this.app.bindTap(this.container.querySelector("#bp-btn-next"), () => {
+        window.AudioEngine.playTap();
+        this._stopAll();
+        this._pickTopic();
+        this._updateUI();
+      });
+      this.app.bindTap(this.container.querySelector("#bp-btn-lottery"), () => this.app.navigate("lottery"));
+      this.app.bindTap(this.container.querySelector("#bp-btn-modal-lottery"), () => this.app.navigate("lottery"));
+      this.app.bindTap(this.container.querySelector("#bp-btn-start"), () => this.start());
+      this.app.bindTap(this.container.querySelector("#bp-btn-again"), () => {
+        this.container.querySelector("#bp-modal").classList.add("hidden");
+        this._stopAll();
+        this._pickTopic();
+        this._updateUI();
+      });
+    },
+
+    _pickTopic() {
+      if (!this.deck.length) {
+        this.deck = this.app.shuffle(this.app.getWords().bomb_pass || []);
+      }
+      this.topic = this.deck.pop() || "";
+    },
+
+    start() {
+      if (this.running) return;
+      if (!this.topic) {
+        this.app.toast("词库为空，请老师在配置端添加击鼓传福话题", true);
+        return;
+      }
+      const min = Math.max(5, Number(this.settings.min) || 15);
+      const max = Math.max(min + 1, Number(this.settings.max) || 45);
+      this.durationMs = Math.round((min + Math.random() * (max - min)) * 1000);
+      this.running = true;
+      this.startTime = performance.now();
+      this.round += 1;
+      const modal = this.container.querySelector("#bp-modal");
+      if (modal) modal.classList.add("hidden");
+      const drum = this.container.querySelector("#bp-drum");
+      if (drum) drum.classList.add("is-beating");
+      this.container.querySelector(".bp-drum-shell")?.classList.add("is-beating");
+      const startBtn = this.container.querySelector("#bp-btn-start");
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.textContent = "鼓声进行中…";
+      }
+      const status = this.container.querySelector("#bp-status");
+      if (status) status.textContent = "鼓声响起，福袋快传起来！";
+      window.AudioEngine.playDrumHit(0.35);
+      this._beat();
+      this.boomTimer = setTimeout(() => this._finish(), this.durationMs);
+    },
+
+    _beat() {
+      if (!this.running || !this.container) return;
+      const p = Math.min(1, (performance.now() - this.startTime) / this.durationMs);
+      window.AudioEngine.playDrumHit(p);
+      window.AudioEngine.playHeartbeat(0.3 + p * 0.7);
+      const drum = this.container.querySelector("#bp-drum");
+      if (drum) drum.style.animationDuration = `${(0.72 - p * 0.42).toFixed(2)}s`;
+      this.app.setDangerEdge(p * 0.6, p > 0.72 ? "fast" : p > 0.45);
+      const delay = Math.round(880 - p * 610);
+      this.beatTimer = setTimeout(() => this._beat(), delay);
+    },
+
+    _finish() {
+      this._stopAll();
+      if (!this.container) return;
+      window.AudioEngine.playVictory();
+      if (window.FX) window.FX.confetti(["#fae09b", "#d9a63c", "#c82828", "#fff8eb"], 70);
+      this.app.triggerShake("light");
+      const modal = this.container.querySelector("#bp-modal");
+      if (modal) modal.classList.remove("hidden");
+      this._updateUI();
+      const status = this.container.querySelector("#bp-status");
+      if (status) status.textContent = "鼓声停啦！请手持福袋的同学向大家挥挥手。";
+    },
+
     _stopAll() {
-      this.armed = false;
+      this.running = false;
       if (this.beatTimer !== null) {
         clearTimeout(this.beatTimer);
         this.beatTimer = null;
@@ -42,185 +188,29 @@
         this.boomTimer = null;
       }
       if (this.app) this.app.setDangerEdge(0, false);
-    },
-
-    render() {
-      this.container.innerHTML = `
-        <div class="module-topbar">
-          <div class="module-title">🔥 拆弹传话 · 暗定时引信</div>
-          <div class="topbar-group">
-            <button id="bp-btn-reset" class="pill-btn" type="button">紧急拆弹/重置</button>
-            <button id="bp-btn-lottery" class="pill-btn active-tab" type="button">去抽奖</button>
-          </div>
-        </div>
-        <div class="bp-wrap">
-          <div class="bp-bomb-stage">
-            <svg class="bp-bomb-svg" id="bp-svg" viewBox="0 0 200 200" fill="none" aria-hidden="true">
-              <defs>
-                <radialGradient id="bpGrad" cx="38%" cy="36%" r="65%">
-                  <stop offset="0%" stop-color="#4e5466" />
-                  <stop offset="48%" stop-color="#1f232e" />
-                  <stop offset="100%" stop-color="#090a0e" />
-                </radialGradient>
-              </defs>
-              <path d="M108 62 C112 42, 130 34, 144 44" stroke="#f5d78e" stroke-width="6" stroke-linecap="round" />
-              <g class="bp-spark hidden" id="bp-spark">
-                <polygon points="144,24 149,38 164,44 149,49 144,64 139,49 124,44 139,38" fill="#ffd700" />
-                <circle cx="144" cy="44" r="7" fill="#ffffff" />
-              </g>
-              <rect x="83" y="54" width="34" height="18" rx="4" fill="#c59b27" />
-              <circle cx="100" cy="122" r="58" fill="url(#bpGrad)" stroke="#d9b24c" stroke-width="3" />
-              <path d="M68 100 A38 38 0 0 1 94 82" stroke="rgba(255,255,255,0.28)" stroke-width="5" stroke-linecap="round" />
-              <circle cx="100" cy="122" r="14" id="bp-core-led" fill="#2ed573" />
-            </svg>
-          </div>
-
-          <div class="bp-topic-card">
-            <div class="bp-topic-label">本轮接力话题</div>
-            <div class="bp-topic-text" id="bp-topic">${this.app.escapeHtml(this.topic)}</div>
-          </div>
-
-          <div class="bp-hint" id="bp-hint">规则：边传水瓶边回答，答完立刻传给下一位！引信时间随机隐藏在 15~45 秒内。</div>
-
-          <div style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center;">
-            <button id="bp-next-topic" class="btn-outline" type="button" style="padding:15px 28px;font-size:1.15rem;">换一个话题</button>
-            <button id="bp-start-btn" class="btn-gold" type="button" style="padding:16px 38px;font-size:1.3rem;">点燃引信 · 开始传球</button>
-          </div>
-        </div>
-
-        <div id="bp-modal" class="overlay-modal hidden" role="dialog" aria-modal="true">
-          <div class="modal-card">
-            <div style="font-size:4.4rem;line-height:1;">💣💥</div>
-            <h2 class="modal-title" style="color:#ff5e62;">引信炸了！</h2>
-            <p style="font-size:1.4rem;font-weight:800;color:#fff;">此刻道具留在谁手里，谁就是本轮“幸运儿”！</p>
-            <p style="font-size:1.05rem;color:var(--text-muted);" id="bp-round-topic-echo"></p>
-            <div class="modal-actions">
-              <button id="bp-again" class="btn-outline" type="button">下一轮（换题）</button>
-              <button id="bp-goto-lottery" class="btn-gold" type="button">去抽奖 ➔</button>
-            </div>
-          </div>
-        </div>
-      `;
-
-      this.app.bindTap(this.container.querySelector("#bp-next-topic"), () => {
-        window.AudioEngine.playTap();
-        this.pickNextTopic();
-      });
-      this.app.bindTap(this.container.querySelector("#bp-start-btn"), () => {
-        this.ignite();
-      });
-      this.app.bindTap(this.container.querySelector("#bp-btn-reset"), () => {
-        window.AudioEngine.playTap();
-        this.resetIdle();
-      });
-      this.app.bindTap(this.container.querySelector("#bp-btn-lottery"), () => {
-        window.AudioEngine.playTap();
-        this.app.navigate("lottery");
-      });
-      this.app.bindTap(this.container.querySelector("#bp-again"), () => {
-        window.AudioEngine.playTap();
-        this.pickNextTopic();
-        this.resetIdle();
-      });
-      this.app.bindTap(this.container.querySelector("#bp-goto-lottery"), () => {
-        window.AudioEngine.playTap();
-        this.app.navigate("lottery");
-      });
-    },
-
-    pickNextTopic() {
-      if (this.deck.length === 0) {
-        this.deck = this.app.shuffle(this.app.getWords().bomb_pass || ["说出一个两个字的水果"]);
+      const drum = this.container?.querySelector("#bp-drum");
+      if (drum) {
+        drum.classList.remove("is-beating");
+        drum.style.animationDuration = "";
       }
-      this.topic = this.deck.pop() || "说出一个两个字的水果";
-      const el = this.container?.querySelector("#bp-topic");
-      if (el) el.textContent = this.topic;
+      this.container?.querySelector(".bp-drum-shell")?.classList.remove("is-beating");
     },
 
-    resetIdle() {
-      this._stopAll();
-      const svg = this.container.querySelector("#bp-svg");
-      const spark = this.container.querySelector("#bp-spark");
-      const led = this.container.querySelector("#bp-core-led");
-      const hint = this.container.querySelector("#bp-hint");
-      const startBtn = this.container.querySelector("#bp-start-btn");
-      svg.classList.remove("armed");
-      spark.classList.add("hidden");
-      led.setAttribute("fill", "#2ed573");
-      hint.textContent = "规则：边传水瓶边回答，答完立刻传给下一位！引信时间随机隐藏在 15~45 秒内。";
-      startBtn.disabled = false;
-      startBtn.style.opacity = "1";
-      startBtn.textContent = "点燃引信 · 开始传球";
-      this.container.querySelector("#bp-modal").classList.add("hidden");
-    },
-
-    ignite() {
-      if (this.armed) return;
-      this.resetIdle();
-      this.armed = true;
-      this.startTime = performance.now();
-      // 真实爆炸时长随机隐藏在 15,000 ~ 45,000 ms，绝不向外显示精确数字
-      this.durationMs = 15000 + Math.floor(Math.random() * 30001);
-
-      const svg = this.container.querySelector("#bp-svg");
-      const spark = this.container.querySelector("#bp-spark");
-      const hint = this.container.querySelector("#bp-hint");
-      const startBtn = this.container.querySelector("#bp-start-btn");
-
-      svg.classList.add("armed");
-      spark.classList.remove("hidden");
-      hint.textContent = "引信燃烧中… 听心跳声越来越快了，快传！";
-      startBtn.disabled = true;
-      startBtn.style.opacity = "0.5";
-      startBtn.textContent = "🔥 传递进行中…";
-
-      this._scheduleBeat();
-      this.boomTimer = setTimeout(() => this.detonate(), this.durationMs);
-    },
-
-    _scheduleBeat() {
-      if (!this.armed || !this.container) return;
-      const elapsed = performance.now() - this.startTime;
-      const p = Math.max(0, Math.min(1, elapsed / this.durationMs));
-      const curve = Math.pow(p, 1.4);
-
-      window.AudioEngine.playHeartbeat(0.28 + curve * 0.72);
-
-      const svg = this.container.querySelector("#bp-svg");
-      const led = this.container.querySelector("#bp-core-led");
-      const intervalMs = Math.round(950 - curve * 740);
-      if (svg) svg.style.animationDuration = `${Math.max(0.2, intervalMs / 1000).toFixed(2)}s`;
-      if (led) led.setAttribute("fill", p > 0.72 ? "#ff4757" : p > 0.42 ? "#ffa502" : "#2ed573");
-
-      if (p > 0.78) this.app.setDangerEdge(0.9, "fast");
-      else if (p > 0.5) this.app.setDangerEdge(0.55, true);
-      else if (p > 0.25) this.app.setDangerEdge(0.22, false);
-
-      this.beatTimer = setTimeout(() => this._scheduleBeat(), intervalMs);
-    },
-
-    detonate() {
+    _updateUI() {
       if (!this.container) return;
-      this._stopAll();
-      window.AudioEngine.playExplosion();
-      this.app.triggerShake("heavy");
-      this.app.setDangerEdge(1, "fast");
-      if (window.FX) {
-        window.FX.burst(window.innerWidth * 0.5, window.innerHeight * 0.36, ["#ff4757", "#ff9f43", "#ffd700", "#ffffff"], 70);
+      const topic = this.container.querySelector("#bp-topic");
+      const status = this.container.querySelector("#bp-status");
+      const startBtn = this.container.querySelector("#bp-btn-start");
+      const round = this.container.querySelector("#bp-round");
+      if (topic) topic.textContent = this.topic || "词库为空，请老师在配置端添加传福话题";
+      if (round) round.textContent = `第 ${this.round + 1} 轮`;
+      if (startBtn) {
+        startBtn.disabled = false;
+        startBtn.textContent = "开始击鼓";
       }
-
-      const echo = this.container.querySelector("#bp-round-topic-echo");
-      echo.textContent = `刚才话题：${this.topic}`;
-      const startBtn = this.container.querySelector("#bp-start-btn");
-      startBtn.disabled = false;
-      startBtn.style.opacity = "1";
-      startBtn.textContent = "点燃引信 · 开始传球";
-      this.container.querySelector("#bp-svg").classList.remove("armed");
-      this.container.querySelector("#bp-spark").classList.add("hidden");
-
-      setTimeout(() => {
-        if (this.container) this.container.querySelector("#bp-modal").classList.remove("hidden");
-      }, 380);
+      if (status && !this.running) {
+        status.textContent = "鼓声还没开始，准备好把福袋传给身边的同学。";
+      }
     },
   };
 

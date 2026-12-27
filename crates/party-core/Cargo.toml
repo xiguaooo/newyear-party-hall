@@ -1,0 +1,12 @@
+[package]
+name = "party-core"
+version = "2.0.0"
+edition = "2021"
+description = "Shared config, lottery, backup and export engine for the New Year Party Hall"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+fs2 = "0.4"

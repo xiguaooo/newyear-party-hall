@@ -7,10 +7,10 @@
   "use strict";
 
   const TEAMS = [
-    { name: "蓝焰队", bg: "linear-gradient(155deg,#1d4ed8,#112c70)", solid: "#2563eb", border: "#93c5fd" },
-    { name: "烈红队", bg: "linear-gradient(155deg,#dc2626,#7f1d1d)", solid: "#dc2626", border: "#fca5a5" },
-    { name: "曜金队", bg: "linear-gradient(155deg,#d97706,#78350f)", solid: "#d97706", border: "#fde68a" },
-    { name: "翡翠队", bg: "linear-gradient(155deg,#059669,#064e3b)", solid: "#059669", border: "#6ee7b7" },
+    { name: "朱红队", bg: "linear-gradient(155deg,#c82828,#7e1717)", solid: "#c82828", border: "#fae09b" },
+    { name: "琥珀队", bg: "linear-gradient(155deg,#d98d08,#8a4b04)", solid: "#d98d08", border: "#fff0b8" },
+    { name: "霁蓝队", bg: "linear-gradient(155deg,#2b7de9,#1b4e9b)", solid: "#2b7de9", border: "#cfe7ff" },
+    { name: "青松队", bg: "linear-gradient(155deg,#2f8f5b,#1e5c3a)", solid: "#2f8f5b", border: "#c6f0d4" },
   ];
 
   const module = {
@@ -40,9 +40,15 @@
       this.container = container;
       this.app = app;
       this.subMode = "charades";
-      this.chDeck = this.app.shuffle(this.app.getWords().charades || ["鸡飞狗跳"]);
+      this.chDuration = Math.max(10, Number(this.app.getGameSettings().charades_round_sec) || 60);
+      this.chLeft = this.chDuration;
+      this.chDeck = this.app.shuffle(this.app.getWords().charades || []);
       this.quizDeck = this.app.shuffle(this.app.getWords().quiz || []);
-      this.currentQuiz = this.quizDeck.pop() || { question: "请主持人放歌或口头出题！", answer: "口头判定", category: "自由抢答" };
+      this.currentQuiz = this.quizDeck.pop() || {
+        question: "题库为空，请老师在配置端添加闯关题目",
+        answer: "—",
+        category: "温馨提示",
+      };
       this.render();
     },
 
@@ -113,10 +119,10 @@
           </button>
 
           <div class="charades-center">
-            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;">
+            <div class="charades-meta" style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;">
               <span class="charades-timer tabular" id="ch-timer">${this.chLeft}s</span>
               <span class="pill-btn tabular" id="ch-score" style="font-size:1.18rem;color:var(--success);">答对：0</span>
-              ${[60, 90, 120]
+              ${[this.chDuration, this.chDuration + 30, this.chDuration + 60]
                 .map(
                   (d) => `<button class="pill-btn ${this.chDuration === d ? "active-tab" : ""}" data-dur="${d}" type="button">${d}s</button>`
                 )
@@ -147,7 +153,7 @@
                 <div id="ch-list-pass" style="line-height:1.7;"></div>
               </div>
               <div class="host-info">
-                <div style="color:#ff9aa3;font-weight:800;margin-bottom:8px;">跳过词条</div>
+                <div style="color:var(--danger);font-weight:800;margin-bottom:8px;">跳过词条</div>
                 <div id="ch-list-skip" style="line-height:1.7;"></div>
               </div>
             </div>
@@ -161,9 +167,9 @@
 
       const nextWord = () => {
         if (this.chDeck.length === 0) {
-          this.chDeck = this.app.shuffle(this.app.getWords().charades || ["鸡飞狗跳"]);
+          this.chDeck = this.app.shuffle(this.app.getWords().charades || []);
         }
-        this.chWord = this.chDeck.pop() || "元旦快乐";
+        this.chWord = this.chDeck.pop() || "词库为空，请老师在配置端添加比划词条";
         body.querySelector("#ch-word").textContent = this.chWord;
       };
 
@@ -193,7 +199,8 @@
           }
           if (this.chLeft <= 0) {
             this._stopCharadesTimer();
-            window.AudioEngine.playExplosion();
+            window.AudioEngine.playVictory();
+            if (window.FX) window.FX.confetti(["#fae09b", "#d9a63c", "#c82828", "#fff8eb"], 48);
             body.querySelector("#ch-res-score").textContent = `本轮共答对 ${this.chScore} 题！`;
             body.querySelector("#ch-list-pass").textContent = this.chPassed.length ? this.chPassed.join("、") : "暂无";
             body.querySelector("#ch-list-skip").textContent = this.chSkipped.length ? this.chSkipped.join("、") : "无";
@@ -296,7 +303,11 @@
         if (this.quizDeck.length === 0) {
           this.quizDeck = this.app.shuffle(this.app.getWords().quiz || []);
         }
-        this.currentQuiz = this.quizDeck.pop() || { question: "主持人自由出题", answer: "现场判定", category: "自由抢答" };
+        this.currentQuiz = this.quizDeck.pop() || {
+          question: "题库为空，请老师在配置端添加闯关题目",
+          answer: "—",
+          category: "温馨提示",
+        };
         this.showAnswer = false;
         body.querySelector("#bz-cat").textContent = this.currentQuiz.category || "听歌/常识抢答";
         body.querySelector("#bz-q").textContent = this.currentQuiz.question;

@@ -1,87 +1,27 @@
 /* ============================================================
- * app.js — 核心应用壳层、Tauri v2 IPC 桥接、多点触控工具与路由
- * 当运行于普通浏览器预览时自动启用 localStorage 演示兜底数据
+ * app.js — 大屏壳层、Tauri/离线后端桥接、路由、热同步与场控
  * ============================================================ */
 (function () {
   "use strict";
 
-  const FALLBACK_STORAGE_KEY = "ny_party_hall_fallback_v1";
-
-  const FALLBACK_WORDS = {
-    draw_guess: [
-      "晚自习偷吃辣条", "班主任窗口暗中观察", "学霸考前说没复习", "体育老师又生病了",
-      "早八踩点冲进教室", "课间十分钟狂补作业", "大扫除集体摸鱼", "食堂阿姨抖勺绝技",
-      "奥特曼打小怪兽", "长颈鹿吃火锅", "企鹅蹦迪", "自由女神喝奶茶",
-      "恐龙骑自行车", "宇航员放风筝", "火锅里的毛肚", "手机只剩百分之一电",
-      "猫猫拳", "熬夜赶PPT", "元旦晚会拆盲盒", "雨伞被风吹翻",
-    ],
-    bomb_pass: [
-      "说出一个两个字的水果", "说一句班主任最爱说的口头禅", "说出一种蓝色或白色的东西",
-      "说出一种冬天必吃的美食", "说出一门让你最头疼的科目名", "说出一个带数字的四字成语",
-      "说出一首周杰伦的歌名", "说出一种带辣味的零食", "说出一种你在食堂最爱点的菜",
-      "说出一个新年最想收到的礼物", "说出一种容易踩雷的奶茶加料", "说出一个你天天打开的APP",
-    ],
-    charades: [
-      "鸡飞狗跳", "掩耳盗铃", "对牛弹琴", "守株待兔", "一石二鸟", "芭蕾舞",
-      "相扑", "潜水", "蹦极", "拔河", "吃超酸柠檬", "踩到乐高",
-      "偷吃被抓包", "假装看书其实睡觉", "机器人跳舞", "霸王龙鼓掌", "袋鼠拳击",
-    ],
-    quiz: [
-      { question: "化学元素符号“Au”代表哪种金属？", answer: "金（黄金）", category: "常识" },
-      { question: "太阳系中体积最大的行星是哪颗？", answer: "木星", category: "天文" },
-      { question: "一斤棉花和一斤铁在真空里哪个更重？", answer: "一样重", category: "脑筋急转弯" },
-      { question: "标准钢琴一共有多少个琴键？", answer: "88 个（52 白 + 36 黑）", category: "音乐" },
-      { question: "“素胚勾勒出青花笔锋浓转淡”出自哪首歌？", answer: "《青花瓷》", category: "听歌猜曲" },
-      { question: "人体最大的器官是什么？", answer: "皮肤", category: "生物" },
-      { question: "什么东西越洗越脏？", answer: "水", category: "脑筋急转弯" },
-      { question: "什么门永远关不上？", answer: "球门", category: "脑筋急转弯" },
-    ],
+  const EMPTY_WORDS = {
+    draw_guess: [],
+    bomb_pass: [],
+    charades: [],
+    idiom_chain: [],
+    quiz: [],
+    emoji_guess: [],
+    would_you_rather: [],
+    blessings_presets: [],
   };
 
-  const FALLBACK_PRIZES = [
-    { id: "ur_grand", name: "机械键盘 / 拍立得礼盒", rarity: "UR", stock: 1, weight: 3 },
-    { id: "ur_pass", name: "免作业金牌特权卡 ×1", rarity: "UR", stock: 2, weight: 5 },
-    { id: "ssr_buds", name: "头戴式降噪耳机 / 蓝牙音箱", rarity: "SSR", stock: 3, weight: 10 },
-    { id: "ssr_lamp", name: "星空氛围投影小夜灯", rarity: "SSR", stock: 4, weight: 12 },
-    { id: "sr_mug", name: "不锈钢高颜值保温杯", rarity: "SR", stock: 6, weight: 18 },
-    { id: "sr_snack", name: "豪华进口零食大礼包", rarity: "SR", stock: 8, weight: 22 },
-    { id: "sr_blindbox", name: "限定潮玩桌面盲盒", rarity: "SR", stock: 6, weight: 18 },
-    { id: "r_note", name: "复古烫金手账本套装", rarity: "R", stock: 15, weight: 35 },
-    { id: "r_candy", name: "大白兔 + 果汁软糖福袋", rarity: "R", stock: 25, weight: 45 },
-    { id: "r_stickers", name: "新年限定贴纸 + 中性笔礼袋", rarity: "R", stock: 30, weight: 50 },
-  ];
-
-  function deepClone(v) {
-    return JSON.parse(JSON.stringify(v));
-  }
-
-  function loadFallbackState() {
-    try {
-      const raw = localStorage.getItem(FALLBACK_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.words && Array.isArray(parsed.prizes)) {
-          return parsed;
-        }
-      }
-    } catch (_e) {}
-    return {
-      words: deepClone(FALLBACK_WORDS),
-      prizes: deepClone(FALLBACK_PRIZES),
-      history: [],
-      config_dir: "浏览器预览模式（打包为 Tauri 桌面端后自动读取 exe 同级 config/）",
-    };
-  }
-
-  function saveFallbackState(st) {
-    try {
-      localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(st));
-    } catch (_e) {}
-  }
-
   const getTauriInvoke = () => {
-    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function") {
-      return window.__TAURI__.core.invoke;
+    if (
+      window.__TAURI__ &&
+      window.__TAURI__.core &&
+      typeof window.__TAURI__.core.invoke === "function"
+    ) {
+      return window.__TAURI__.core.invoke.bind(window.__TAURI__.core);
     }
     return null;
   };
@@ -90,12 +30,17 @@
 
   const App = {
     config: null,
+    signature: "",
     currentRoute: "lobby",
     activeModule: null,
     toastTimer: null,
     shakeTimer: null,
     resetConfirmArmed: false,
     resetConfirmTimer: null,
+    audioInitialized: false,
+    _refreshPromise: null,
+    _navToken: 0,
+    _pollTimer: null,
 
     async init() {
       const fxCanvas = document.getElementById("fx-canvas");
@@ -105,7 +50,6 @@
       this._bindShellControls();
       this._bindLobbyCards();
 
-      // 首次触控任意位置解锁 Web Audio
       document.addEventListener(
         "pointerdown",
         () => {
@@ -114,16 +58,49 @@
         { passive: true }
       );
 
-      await this.loadConfig(false);
+      document.getElementById("btn-fatal-retry")?.addEventListener("click", async () => {
+        this.hideFatal();
+        try {
+          await this.loadConfig(false);
+        } catch (err) {
+          this.showFatal(err);
+        }
+      });
+
+      try {
+        await this.loadConfig(false);
+      } catch (err) {
+        this.showFatal(err);
+      }
+
+      this._pollTimer = setInterval(() => {
+        if (!document.hidden && this.config) this.refreshIfChanged({ silent: true });
+      }, 3000);
+      window.addEventListener("focus", () => {
+        if (this.config) this.refreshIfChanged({ silent: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && this.config) this.refreshIfChanged({ silent: true });
+      });
+    },
+
+    invoke(cmd, args = {}) {
+      const tauri = getTauriInvoke();
+      if (tauri) {
+        return Promise.resolve().then(() => tauri(cmd, args));
+      }
+      if (window.PartyLocal && typeof window.PartyLocal.invoke === "function") {
+        return Promise.resolve().then(() => window.PartyLocal.invoke(cmd, args));
+      }
+      return Promise.reject(new Error("离线后端未加载，无法读取配置"));
     },
 
     _setupKioskGuards() {
       document.addEventListener("contextmenu", (e) => e.preventDefault());
       document.addEventListener("dragstart", (e) => e.preventDefault());
       document.addEventListener("selectstart", (e) => {
-        if (e.target && e.target.tagName !== "INPUT") {
-          e.preventDefault();
-        }
+        const tag = e.target && e.target.tagName;
+        if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
       });
       document.addEventListener(
         "wheel",
@@ -137,8 +114,6 @@
         const key = e.key;
         const lower = key.toLowerCase();
         const ctrl = e.ctrlKey || e.metaKey;
-
-        // 屏蔽浏览器默认危险快捷键
         const blocked =
           key === "F5" ||
           key === "F3" ||
@@ -146,7 +121,6 @@
           key === "F12" ||
           (ctrl && ["r", "w", "p", "s", "u", "f", "+", "-", "=", "0"].includes(lower)) ||
           (e.altKey && (key === "ArrowLeft" || key === "ArrowRight"));
-
         if (blocked) {
           e.preventDefault();
           e.stopPropagation();
@@ -159,12 +133,13 @@
             hostDrawer.classList.add("hidden");
             return;
           }
-          if (this.currentRoute !== "lobby") {
-            this.navigate("lobby");
+          if (this.activeModule && typeof this.activeModule.onEscape === "function") {
+            if (this.activeModule.onEscape()) return;
           }
+          if (this.currentRoute !== "lobby") this.navigate("lobby");
         } else if (key === "F9" || (ctrl && e.shiftKey && lower === "h")) {
           e.preventDefault();
-          this.loadConfig(true);
+          this.reloadConfig(true);
         } else if (key === "F11" || (ctrl && e.shiftKey && lower === "f")) {
           e.preventDefault();
           this.toggleFullscreen();
@@ -173,40 +148,26 @@
     },
 
     _bindShellControls() {
-      const btnBack = document.getElementById("btn-back-lobby");
-      const btnLottery = document.getElementById("btn-open-lottery");
-      const btnHost = document.getElementById("btn-host-drawer");
-      const btnCloseHost = document.getElementById("btn-close-host");
       const hostDrawer = document.getElementById("host-drawer");
-
-      this.bindTap(btnBack, () => {
+      this.bindTap(document.getElementById("btn-back-lobby"), () => {
         if (window.AudioEngine) window.AudioEngine.playTap();
         this.navigate("lobby");
       });
-
-      this.bindTap(btnLottery, () => {
+      this.bindTap(document.getElementById("btn-open-lottery"), () => {
         if (window.AudioEngine) window.AudioEngine.playTap();
         this.navigate("lottery");
       });
-
-      this.bindTap(btnHost, () => {
+      this.bindTap(document.getElementById("btn-host-drawer"), () => {
         if (window.AudioEngine) window.AudioEngine.playTap();
         this.updateHostDrawerInfo();
         hostDrawer.classList.remove("hidden");
       });
-
-      this.bindTap(btnCloseHost, () => {
+      this.bindTap(document.getElementById("btn-close-host"), () => {
         hostDrawer.classList.add("hidden");
       });
-
-      this.bindTap(document.getElementById("btn-host-reload"), () => {
-        this.loadConfig(true);
-      });
-
-      this.bindTap(document.getElementById("btn-host-fullscreen"), () => {
-        this.toggleFullscreen();
-      });
-
+      this.bindTap(document.getElementById("btn-host-reload"), () => this.reloadConfig(true));
+      this.bindTap(document.getElementById("btn-host-fullscreen"), () => this.toggleFullscreen());
+      this.bindTap(document.getElementById("btn-host-open-dir"), () => this.openConfigDir());
       this.bindTap(document.getElementById("btn-host-goto-lottery"), () => {
         hostDrawer.classList.add("hidden");
         this.navigate("lottery");
@@ -214,6 +175,7 @@
 
       const muteBtn = document.getElementById("btn-host-mute");
       this.bindTap(muteBtn, () => {
+        if (!window.AudioEngine) return;
         const nextMuted = !window.AudioEngine.muted;
         window.AudioEngine.setMuted(nextMuted);
         muteBtn.textContent = nextMuted ? "音效：关" : "音效：开";
@@ -225,31 +187,31 @@
       volSlider.addEventListener("input", () => {
         const v = Number(volSlider.value);
         volVal.textContent = `${v}%`;
-        window.AudioEngine.setVolume(v / 100);
+        if (window.AudioEngine) window.AudioEngine.setVolume(v / 100);
       });
 
       const resetBtn = document.getElementById("btn-host-reset-history");
       this.bindTap(resetBtn, async () => {
         if (!this.resetConfirmArmed) {
           this.resetConfirmArmed = true;
-          resetBtn.textContent = "再次点击确认清空全部记录";
+          resetBtn.textContent = "再次点击确认清空（自动备份）";
           clearTimeout(this.resetConfirmTimer);
           this.resetConfirmTimer = setTimeout(() => {
             this.resetConfirmArmed = false;
-            resetBtn.textContent = "清空测试中奖记录";
+            resetBtn.textContent = "清空测试中奖记录（自动备份）";
           }, 3600);
           return;
         }
         this.resetConfirmArmed = false;
         clearTimeout(this.resetConfirmTimer);
-        resetBtn.textContent = "清空测试中奖记录";
-        await this.resetHistory();
+        resetBtn.textContent = "清空测试中奖记录（自动备份）";
+        const restoreStock = !!document.getElementById("host-restore-stock")?.checked;
+        await this.resetHistory(restoreStock);
       });
     },
 
     _bindLobbyCards() {
-      const cards = document.querySelectorAll("#view-lobby .game-card[data-route]");
-      cards.forEach((card) => {
+      document.querySelectorAll("#view-lobby .game-card[data-route]").forEach((card) => {
         this.bindTap(card, () => {
           if (window.AudioEngine) window.AudioEngine.playTap();
           this.navigate(card.dataset.route);
@@ -257,32 +219,29 @@
       });
     },
 
-    // 游戏级零延迟按压触发（适合猛拍/数字键盘/抢答器，按 pointerId 独立追踪）
     bindPress(el, handler) {
       if (!el) return;
       const activeIds = new Set();
-      const onDown = (e) => {
+      el.addEventListener("pointerdown", (e) => {
         e.preventDefault();
         if (window.AudioEngine) window.AudioEngine.unlock();
         activeIds.add(e.pointerId);
         el.classList.add("is-pressed");
         if (el.setPointerCapture) {
-          try { el.setPointerCapture(e.pointerId); } catch (_err) {}
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch (_err) {}
         }
         handler(e);
-      };
+      });
       const onUp = (e) => {
         activeIds.delete(e.pointerId);
-        if (activeIds.size === 0) {
-          el.classList.remove("is-pressed");
-        }
+        if (activeIds.size === 0) el.classList.remove("is-pressed");
       };
-      el.addEventListener("pointerdown", onDown);
       el.addEventListener("pointerup", onUp);
       el.addEventListener("pointercancel", onUp);
     },
 
-    // 导航级点击（松手确认，防止误滑动）
     bindTap(el, handler) {
       if (!el) return;
       let downId = null;
@@ -290,6 +249,7 @@
       let startY = 0;
       el.addEventListener("pointerdown", (e) => {
         if (downId !== null) return;
+        if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
         if (window.AudioEngine) window.AudioEngine.unlock();
         downId = e.pointerId;
@@ -312,122 +272,134 @@
     },
 
     async loadConfig(showToast = false) {
-      const invoke = getTauriInvoke();
+      const payload = await this.invoke("load_config");
+      let sig = "";
       try {
-        if (invoke) {
-          this.config = await invoke("load_config");
-        } else {
-          this.config = loadFallbackState();
-        }
-        this.updateStatusBar();
-        this.updateHostDrawerInfo();
-        if (showToast) {
-          const totalStock = this.getTotalStock();
-          this.toast(`配置已热重载 · 剩余奖品 ${totalStock} 份`, false);
-          if (window.AudioEngine) window.AudioEngine.playCorrect();
+        sig = await this.invoke("config_signature");
+      } catch (_err) {
+        sig = payload.revision || "";
+      }
+      this.signature = sig;
+      this.applyPayload(payload, { notifyModule: false });
+      if (!this.audioInitialized) this._applyAudioDefaults();
+      if (showToast) {
+        this.toast(`配置已热重载 · 剩余奖品 ${this.getTotalStock()} 份`, false);
+        if (window.AudioEngine) window.AudioEngine.playCorrect();
+      }
+      return payload;
+    },
+
+    async reloadConfig(showToast = true) {
+      try {
+        await this.loadConfig(showToast);
+        if (this.activeModule && typeof this.activeModule.onConfigUpdate === "function") {
+          this.activeModule.onConfigUpdate(this.config);
         }
       } catch (err) {
         this.toast(`配置读取失败：${err}`, true);
-        if (!this.config) {
-          this.config = loadFallbackState();
-        }
       }
-      return this.config;
     },
 
-    async drawPrize(modeName) {
-      const invoke = getTauriInvoke();
-      if (invoke) {
-        const res = await invoke("draw_prize", { mode: modeName });
-        this.config.prizes = res.prizes;
-        this.config.history = res.history;
-        this.updateStatusBar();
-        this.updateHostDrawerInfo();
-        return res;
-      }
-
-      // 浏览器预览兜底加权随机抽选
-      const state = this.config || loadFallbackState();
-      const eligible = state.prizes
-        .map((p, idx) => ({ p, idx }))
-        .filter(({ p }) => p.stock > 0 && p.weight > 0);
-      if (eligible.length === 0) {
-        throw new Error("奖池库存已全部抽空！可在场控台或 prizes.json 补充库存。");
-      }
-      const total = eligible.reduce((acc, x) => acc + x.p.weight, 0);
-      let roll = Math.random() * total;
-      let chosenIdx = eligible[0].idx;
-      for (const item of eligible) {
-        if (roll < item.p.weight) {
-          chosenIdx = item.idx;
-          break;
+    async refreshIfChanged({ force = false, silent = true } = {}) {
+      if (this._refreshPromise) return this._refreshPromise;
+      this._refreshPromise = (async () => {
+        try {
+          const sig = await this.invoke("config_signature");
+          if (!force && sig === this.signature) return false;
+          const payload = await this.invoke("load_config");
+          this.signature = sig;
+          this.applyPayload(payload, { notifyModule: true });
+          if (!silent) this.toast("配置已更新", false);
+          return true;
+        } catch (err) {
+          if (!silent) this.toast(`配置同步失败：${err}`, true);
+          return false;
+        } finally {
+          this._refreshPromise = null;
         }
-        roll -= item.p.weight;
-      }
-      state.prizes[chosenIdx].stock = Math.max(0, state.prizes[chosenIdx].stock - 1);
-      const prize = deepClone(state.prizes[chosenIdx]);
-      const now = new Date();
-      const pad = (n) => String(n).padStart(2, "0");
-      const entry = {
-        timestamp: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-        prize_id: prize.id,
-        prize_name: prize.name,
-        rarity: prize.rarity,
-        mode: modeName,
-      };
-      state.history.push(entry);
-      saveFallbackState(state);
-      this.config = state;
+      })();
+      return this._refreshPromise;
+    },
+
+    applyPayload(payload, { notifyModule = true } = {}) {
+      this.config = payload;
+      this.updateLobbyMeta();
       this.updateStatusBar();
       this.updateHostDrawerInfo();
+      if (
+        notifyModule &&
+        this.activeModule &&
+        typeof this.activeModule.onConfigUpdate === "function"
+      ) {
+        try {
+          this.activeModule.onConfigUpdate(this.config);
+        } catch (err) {
+          console.error("onConfigUpdate failed", err);
+        }
+      }
+    },
+
+    _applyAudioDefaults() {
+      if (!window.AudioEngine || !this.config) return;
+      const s = this.config.settings || {};
+      const vol = Number.isFinite(Number(s.default_volume))
+        ? Math.max(0, Math.min(1, Number(s.default_volume)))
+        : 0.82;
+      window.AudioEngine.setVolume(vol);
+      window.AudioEngine.setMuted(!!s.default_muted);
+      this.audioInitialized = true;
+      const slider = document.getElementById("host-vol-slider");
+      const val = document.getElementById("host-vol-val");
+      const muteBtn = document.getElementById("btn-host-mute");
+      if (slider) slider.value = String(Math.round(vol * 100));
+      if (val) val.textContent = `${Math.round(vol * 100)}%`;
+      if (muteBtn) muteBtn.textContent = s.default_muted ? "音效：关" : "音效：开";
+    },
+
+    updateLobbyMeta() {
+      const s = (this.config && this.config.settings) || {};
+      const title = document.getElementById("lobby-title");
+      const subtitle = document.getElementById("lobby-subtitle");
+      if (title) title.textContent = s.event_title || "2027 元旦联欢会";
+      if (subtitle) subtitle.textContent = s.event_subtitle || "";
+      document.title = `${s.event_title || "2027 元旦联欢会"} · 互动游园大厅`;
+    },
+
+    getSettings() {
+      return (this.config && this.config.settings) || {};
+    },
+
+    getGameSettings() {
+      const g = this.getSettings().games || {};
       return {
-        prize,
-        entry,
-        prizes: deepClone(state.prizes),
-        history: deepClone(state.history),
+        number_bomb_min: Number.isFinite(Number(g.number_bomb_min)) ? Number(g.number_bomb_min) : 1,
+        number_bomb_max: Number.isFinite(Number(g.number_bomb_max)) ? Number(g.number_bomb_max) : 100,
+        bomb_pass_min_sec: Number.isFinite(Number(g.bomb_pass_min_sec)) ? Number(g.bomb_pass_min_sec) : 15,
+        bomb_pass_max_sec: Number.isFinite(Number(g.bomb_pass_max_sec)) ? Number(g.bomb_pass_max_sec) : 45,
+        idiom_turn_sec: Number.isFinite(Number(g.idiom_turn_sec)) ? Number(g.idiom_turn_sec) : 30,
+        charades_round_sec: Number.isFinite(Number(g.charades_round_sec)) ? Number(g.charades_round_sec) : 60,
+        draw_guess_round_sec: Number.isFinite(Number(g.draw_guess_round_sec)) ? Number(g.draw_guess_round_sec) : 90,
       };
     },
 
-    async resetHistory() {
-      const invoke = getTauriInvoke();
-      try {
-        if (invoke) {
-          this.config = await invoke("reset_history");
-        } else {
-          const state = this.config || loadFallbackState();
-          state.history = [];
-          saveFallbackState(state);
-          this.config = state;
-        }
-        this.updateStatusBar();
-        this.updateHostDrawerInfo();
-        this.toast("已清空历史中奖记录（库存保持不变）", false);
-      } catch (err) {
-        this.toast(`清空失败：${err}`, true);
-      }
-    },
-
-    async toggleFullscreen() {
-      const invoke = getTauriInvoke();
-      if (invoke) {
-        try {
-          const isFs = await invoke("toggle_fullscreen");
-          this.toast(isFs ? "已进入无边框全屏" : "已退出全屏（便于编辑 config/）", false);
-          return;
-        } catch (err) {
-          this.toast(`切换全屏失败：${err}`, true);
-          return;
-        }
-      }
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
+    getLotterySettings() {
+      const l = this.getSettings().lottery || {};
+      const valid = ["wheel", "redpack", "scratch", "blindbox", "reel", "bag", "meteor"];
+      const modes = Array.isArray(l.enabled_modes)
+        ? l.enabled_modes.filter((m, i, arr) => valid.includes(m) && arr.indexOf(m) === i)
+        : [];
+      return {
+        enable_pity: l.enable_pity !== false,
+        ssr_pity_threshold: Math.max(1, Number(l.ssr_pity_threshold) || 8),
+        ur_pity_threshold: Math.max(1, Number(l.ur_pity_threshold) || 20),
+        allow_repeat_in_batch: l.allow_repeat_in_batch !== false,
+        enabled_modes: modes,
+        default_batch_size: [1, 5, 10].includes(Number(l.default_batch_size)) ? Number(l.default_batch_size) : 1,
+      };
     },
 
     getWords() {
-      return (this.config && this.config.words) || FALLBACK_WORDS;
+      return (this.config && this.config.words) || EMPTY_WORDS;
     },
 
     getPrizes() {
@@ -438,15 +410,125 @@
       return (this.config && this.config.history) || [];
     },
 
+    getBlessings() {
+      return (this.config && this.config.blessings) || [];
+    },
+
+    getRoster() {
+      return (this.config && this.config.roster) || [];
+    },
+
+    getActiveHistory() {
+      return this.getHistory().filter((h) => !h.undone);
+    },
+
     getTotalStock() {
       return this.getPrizes().reduce((sum, p) => sum + (Number(p.stock) || 0), 0);
     },
 
+    getPendingBlessings() {
+      return this.getBlessings().filter((b) => !b.approved).length;
+    },
+
+    async drawPrizeBatch(mode, count, winnerName) {
+      const res = await this.invoke("draw_prize_batch", {
+        mode,
+        count,
+        winnerName: winnerName ? String(winnerName).trim() : null,
+      });
+      if (this.config) {
+        this.config.prizes = res.prizes;
+        this.config.history = res.history;
+        this.config.state = res.state;
+      }
+      try {
+        this.signature = await this.invoke("config_signature");
+      } catch (_err) {}
+      this.updateStatusBar();
+      this.updateHostDrawerInfo();
+      return res;
+    },
+
+    async addBlessing({ author, content, keyword, color }) {
+      const list = await this.invoke("add_blessing", {
+        author: author || "",
+        content: content || "",
+        keyword: keyword || "",
+        color: color || null,
+      });
+      if (this.config) this.config.blessings = list;
+      try {
+        this.signature = await this.invoke("config_signature");
+      } catch (_err) {}
+      this.updateStatusBar();
+      this.updateHostDrawerInfo();
+      return list;
+    },
+
+    async pickRandomMember(group, excludeWon = false) {
+      const res = await this.invoke("pick_random_member", {
+        group: group || null,
+        excludeWon: !!excludeWon,
+      });
+      if (this.config) this.config.roster = res.roster;
+      try {
+        this.signature = await this.invoke("config_signature");
+      } catch (_err) {}
+      this.updateHostDrawerInfo();
+      return res;
+    },
+
+    async resetHistory(restoreStock) {
+      try {
+        const payload = await this.invoke("reset_history", { restoreStock: !!restoreStock });
+        this.applyPayload(payload, { notifyModule: true });
+        try {
+          this.signature = await this.invoke("config_signature");
+        } catch (_err) {}
+        this.toast(
+          restoreStock
+            ? "已自动备份并清空记录，奖品库存已恢复到初始值"
+            : "已自动备份并清空记录，库存保持不变",
+          false
+        );
+      } catch (err) {
+        this.toast(`清空失败：${err}`, true);
+      }
+    },
+
+    async openConfigDir() {
+      try {
+        const path = await this.invoke("open_config_dir");
+        this.toast(`已打开配置目录：${path}`, false);
+      } catch (err) {
+        this.toast(String(err), true);
+      }
+    },
+
+    async toggleFullscreen() {
+      const tauri = getTauriInvoke();
+      if (tauri) {
+        try {
+          const isFs = await tauri("toggle_fullscreen");
+          this.toast(isFs ? "已进入无边框全屏" : "已退出全屏", false);
+        } catch (err) {
+          this.toast(`切换全屏失败：${err}`, true);
+        }
+        return;
+      }
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
+        else await document.exitFullscreen?.();
+      } catch (_err) {}
+    },
+
     updateStatusBar() {
       const stockEl = document.getElementById("status-stock");
-      if (stockEl) {
-        stockEl.textContent = `当前奖池剩余 ${this.getTotalStock()} 份 · 已开出 ${this.getHistory().length} 份`;
-      }
+      if (!stockEl) return;
+      const pending = this.getPendingBlessings();
+      stockEl.textContent = `奖池剩余 ${this.getTotalStock()} 份 · 有效中奖 ${this.getActiveHistory().length} 份${
+        pending ? ` · 待审祈愿 ${pending} 条` : ""
+      }`;
     },
 
     updateHostDrawerInfo() {
@@ -456,18 +538,36 @@
         pathEl.textContent = `配置目录：${this.config.config_dir || "未知"}`;
       }
       if (statsEl && this.config) {
-        const w = this.config.words;
-        statsEl.textContent = `词库：你画我猜 ${w.draw_guess.length} 条 · 拆弹传话 ${w.bomb_pass.length} 条 · 你比我猜 ${w.charades.length} 条 · 抢答题 ${w.quiz.length} 条 | 奖品 ${this.config.prizes.length} 种（余 ${this.getTotalStock()} 份）`;
+        const w = this.getWords();
+        const s = this.config.state || {};
+        const l = this.getLotterySettings();
+        statsEl.textContent =
+          `词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 成语 ${(w.idiom_chain || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
+          `奖品 ${this.getPrizes().length} 种（余 ${this.getTotalStock()} 份） · 保底计数 SSR ${s.pity_since_ssr || 0}/${l.ssr_pity_threshold} · UR ${s.pity_since_ur || 0}/${l.ur_pity_threshold} · 最近备份 ${s.last_backup_at || "暂无"}`;
       }
     },
 
-    navigate(routeId) {
+    async navigate(routeId) {
+      const token = ++this._navToken;
+      if (this.config) await this.refreshIfChanged({ silent: true });
+      if (token !== this._navToken) return;
+      this._navigateNow(routeId);
+    },
+
+    _navigateNow(routeId) {
       if (this.activeModule && typeof this.activeModule.unmount === "function") {
-        this.activeModule.unmount();
+        try {
+          this.activeModule.unmount();
+        } catch (err) {
+          console.error("unmount failed", err);
+        }
       }
       this.activeModule = null;
       this.setDangerEdge(0, false);
-      if (window.FX) window.FX.clear();
+      if (window.FX) {
+        window.FX.setStarfield(false);
+        window.FX.clear();
+      }
 
       const lobby = document.getElementById("view-lobby");
       const modView = document.getElementById("view-module");
@@ -494,21 +594,15 @@
       modView.classList.remove("hidden");
       backBtn.classList.remove("hidden");
       hostBtn.classList.add("hidden");
+      fabBtn.classList.add("hidden");
       statusBar.classList.add("hidden");
-      // 抽奖界面自身不再重复展示右下角「荣耀开奖」按钮
-      if (routeId === "lottery") {
-        fabBtn.classList.add("hidden");
-        this.activeModule = window.LotteryModule;
-      } else {
-        fabBtn.classList.add("hidden");
-        this.activeModule = window.Games[routeId] || null;
-      }
 
+      this.activeModule = routeId === "lottery" ? window.LotteryModule : window.Games[routeId] || null;
       if (this.activeModule && typeof this.activeModule.mount === "function") {
         this.activeModule.mount(modView, this);
       } else {
         this.toast("模块未找到，已返回大厅", true);
-        this.navigate("lobby");
+        this._navigateNow("lobby");
       }
     },
 
@@ -520,7 +614,10 @@
       const cls = level === "heavy" ? "shake-heavy" : "shake-light";
       stage.classList.add(cls);
       clearTimeout(this.shakeTimer);
-      this.shakeTimer = setTimeout(() => stage.classList.remove(cls), level === "heavy" ? 540 : 200);
+      this.shakeTimer = setTimeout(
+        () => stage.classList.remove(cls),
+        level === "heavy" ? 540 : 200
+      );
     },
 
     setDangerEdge(opacity, pulseMode = false) {
@@ -536,6 +633,17 @@
       else if (pulseMode) el.classList.add("pulse");
     },
 
+    showFatal(err) {
+      const box = document.getElementById("fatal-error");
+      const msg = document.getElementById("fatal-message");
+      if (msg) msg.textContent = String(err && err.message ? err.message : err);
+      if (box) box.classList.remove("hidden");
+    },
+
+    hideFatal() {
+      document.getElementById("fatal-error")?.classList.add("hidden");
+    },
+
     toast(message, isError = false) {
       const el = document.getElementById("toast");
       if (!el) return;
@@ -543,11 +651,11 @@
       el.classList.toggle("error", !!isError);
       el.classList.add("show");
       clearTimeout(this.toastTimer);
-      this.toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 4200 : 2400);
+      this.toastTimer = setTimeout(() => el.classList.remove("show"), isError ? 4200 : 2600);
     },
 
     shuffle(arr) {
-      const copy = arr.slice();
+      const copy = (arr || []).slice();
       for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -556,7 +664,7 @@
     },
 
     escapeHtml(str) {
-      return String(str)
+      return String(str == null ? "" : str)
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")

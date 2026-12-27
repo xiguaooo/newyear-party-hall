@@ -286,6 +286,33 @@
         this._tone("sine", base * ratio * 2, base * ratio * 2, 0.32, 0.08, idx * 0.06 + 0.02);
       });
     }
+
+    playDrumHit(intensity = 0.5) {
+      const k = Math.max(0.1, Math.min(1, intensity));
+      this._tone("sine", 112 + k * 26, 48, 0.16, 0.3 + k * 0.22, 0);
+      this._tone("triangle", 176, 74, 0.09, 0.1 + k * 0.08, 0);
+      this._noise("lowpass", 680, 180, 0.9, 0.12 + k * 0.12, 0.09);
+    }
+
+    playCardFlip() {
+      this._noise("highpass", 2600, 1400, 1.4, 0.08, 0.09);
+      this._tone("triangle", 520, 760, 0.1, 0.12, 0.02);
+      this._tone("sine", 780, 980, 0.16, 0.09, 0.08);
+    }
+
+    playScratch(progress = 0.5) {
+      const p = Math.max(0, Math.min(1, progress));
+      this._noise("bandpass", 1500 + p * 1200, 2400 + p * 1600, 1.5, 0.055, 0.1);
+      this._tone("triangle", 300 + p * 360, 380 + p * 420, 0.04, 0.035);
+    }
+
+    playWheelTick(speedRatio = 0.5) {
+      this.playReelTick(speedRatio);
+    }
+
+    playTeamBuzz(teamIdx = 0) {
+      this.playBuzzer(teamIdx);
+    }
   }
 
   window.AudioEngine = new SoundEngine();

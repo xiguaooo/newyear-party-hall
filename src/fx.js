@@ -53,7 +53,7 @@
           r: 1 + Math.random() * 1.9,
           phase: Math.random() * Math.PI * 2,
           speed: 1.4 + Math.random() * 2.2,
-          color: i % 5 === 0 ? "#ffe7a3" : "#dce7ff",
+          color: i % 5 === 0 ? "#fae09b" : "#fff1d6",
         });
       }
     }
@@ -80,7 +80,7 @@
       }
     }
 
-    burst(x, y, colors = ["#f5d78e", "#ffcc33", "#ff6b6b"], count = 36) {
+    burst(x, y, colors = ["#fae09b", "#d9a63c", "#c82828"], count = 36) {
       const n = Math.min(count, MAX_PARTICLES);
       for (let i = 0; i < n; i++) {
         const angle = (Math.PI * 2 * i) / n + (Math.random() - 0.5) * 0.35;
@@ -105,7 +105,7 @@
       this._ensureLoop();
     }
 
-    confetti(colors = ["#f5d78e", "#ffcc33", "#ff5e62", "#4aa3ff", "#ffffff"], count = 48) {
+    confetti(colors = ["#fae09b", "#d9a63c", "#c82828", "#fff8eb", "#2f8f5b"], count = 48) {
       const n = Math.min(count, MAX_PARTICLES);
       for (let i = 0; i < n; i++) {
         const life = 1.9 + Math.random() * 1.4;
@@ -128,7 +128,7 @@
       this._ensureLoop();
     }
 
-    spawnMeteorDot(x, y, color = "#4aa3ff", size = 4) {
+    spawnMeteorDot(x, y, color = "#fae09b", size = 4) {
       this._pushParticle({
         kind: "dot",
         x: x + (Math.random() - 0.5) * 8,

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2027 元旦联欢会 · 老师配置管理</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237e1717' stroke='%23d9a63c' stroke-width='4'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='36' font-weight='900' fill='%23fae09b'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div id="boot-screen" class="boot-screen" role="status">
+    <div class="boot-card">
+      <div class="boot-mark">配置管理</div>
+      <p id="boot-message" class="boot-message">正在读取配置…</p>
+      <button id="boot-retry" class="btn btn-primary hidden" type="button">重试</button>
+    </div>
+  </div>
+
+  <div id="lock-screen" class="lock-screen hidden" aria-labelledby="lock-title">
+    <form id="lock-form" class="lock-card" autocomplete="off">
+      <div class="lock-seal" aria-hidden="true">元</div>
+      <h1 id="lock-title" class="lock-title">老师配置管理 · 已上锁</h1>
+      <p class="lock-desc">请输入管理 PIN 解锁配置管理界面。</p>
+      <div class="lock-dir">
+        <span class="lock-dir-label">当前配置目录</span>
+        <code id="lock-dir-path" class="path-text"></code>
+      </div>
+      <label class="field-label" for="lock-pin">管理 PIN</label>
+      <input id="lock-pin" class="input lock-input" type="password" inputmode="numeric" autocomplete="off" placeholder="请输入管理 PIN" maxlength="64" required>
+      <p id="lock-error" class="form-error hidden" role="alert"></p>
+      <button id="lock-submit" class="btn btn-primary lock-btn" type="submit">解锁进入</button>
+      <p class="lock-note">PIN 仅用于本机界面解锁，不会写入浏览器存储；刷新或重启后会重新锁定。</p>
+    </form>
+  </div>
+
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-seal" aria-hidden="true">元</span>
+        <span class="brand-text">老师配置端</span>
+      </div>
+      <div class="topbar-path" title="当前配置目录">
+        <span class="topbar-path-tag">配置</span>
+        <code id="config-path" class="path-text">—</code>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-switch-dir" class="btn btn-sm" type="button">切换目录</button>
+        <button id="btn-open-dir" class="btn btn-sm" type="button">打开目录</button>
+        <button id="btn-backup" class="btn btn-sm" type="button">立即备份</button>
+        <button id="btn-refresh" class="btn btn-sm" type="button">刷新</button>
+        <button id="btn-validation" class="validation-badge is-neutral" type="button" title="点击查看校验报告">
+          <span class="validation-dot" aria-hidden="true"></span>
+          <span id="validation-text">校验中…</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="主导航">
+        <div class="sidebar-brand">
+          <div class="sidebar-title">元旦联欢会</div>
+          <div class="sidebar-subtitle">配置管理后台</div>
+        </div>
+        <nav class="nav" id="main-nav">
+          <button class="nav-item" type="button" data-page="overview">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+            <span class="nav-label">总览与校验</span>
+            <span class="nav-dirty" data-dirty-for="overview" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="prizes">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/><path d="M12 8v12"/><path d="M12 8c-2-4-6-4-6-1.5S9 8 12 8zm0 0c2-4 6-4 6-1.5S15 8 12 8z"/></svg>
+            <span class="nav-label">奖品池</span>
+            <span class="nav-dirty" data-dirty-for="prizes" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="lottery">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><circle cx="12" cy="12" r="2.5"/></svg>
+            <span class="nav-label">抽奖规则与模式</span>
+            <span class="nav-dirty" data-dirty-for="lottery" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="words">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19a2 2 0 0 1 2-2h13"/><path d="M8 7h7M8 11h5"/></svg>
+            <span class="nav-label">词库与题库</span>
+            <span class="nav-dirty" data-dirty-for="words" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="roster">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 6a3 3 0 0 1 0 6"/><path d="M17 14a5 5 0 0 1 4 6"/></svg>
+            <span class="nav-label">班级名单</span>
+            <span class="nav-dirty" data-dirty-for="roster" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="records">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            <span class="nav-label">中奖记录与祈愿审核</span>
+            <span class="nav-dirty" data-dirty-for="records" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="settings">
+            <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4"/><circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="14" cy="18" r="2"/></svg>
+            <span class="nav-label">全局设置与备份恢复</span>
+            <span class="nav-dirty" data-dirty-for="settings" hidden>未保存</span>
+          </button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="sidebar-note">磁盘配置为唯一真源</div>
+          <div class="sidebar-note sidebar-note-small">保存后自动同步大屏端</div>
+        </div>
+      </aside>
+      <main class="content" id="content-area">
+        <div id="external-banner" class="banner banner-external hidden" role="alert">
+          <span class="banner-text">外部配置已变化，确认放弃草稿并重新加载。</span>
+          <div class="banner-actions">
+            <button id="btn-external-reload" class="btn btn-sm btn-danger" type="button">放弃草稿并重新加载</button>
+            <button id="btn-external-dismiss" class="btn btn-sm" type="button">继续编辑</button>
+          </div>
+        </div>
+        <div id="draft-banner" class="banner banner-draft hidden" role="status">
+          <span id="draft-banner-text" class="banner-text">本页有未保存修改。</span>
+          <div class="banner-actions">
+            <button id="btn-discard-draft" class="btn btn-sm" type="button">放弃本页草稿</button>
+          </div>
+        </div>
+        <div id="page-root"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script src="offline-backend.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

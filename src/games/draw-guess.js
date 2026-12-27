@@ -10,8 +10,8 @@
   "use strict";
 
   const PALETTE = [
-    "#181a20", "#ff3b30", "#ff9500", "#ffcc00",
-    "#28cd41", "#007aff", "#af52de", "#8e5b3a",
+    "#3d1a14", "#c82828", "#d98d08", "#b47d1e",
+    "#2f8f5b", "#2b7de9", "#8b46d9", "#784b3e",
   ];
   const WIDTHS = [4, 8, 14, 24];
 
@@ -42,8 +42,10 @@
     mount(container, app) {
       this.container = container;
       this.app = app;
-      this.wordDeck = this.app.shuffle(this.app.getWords().draw_guess || ["元旦快乐"]);
-      this.currentWord = this.wordDeck.pop() || "元旦快乐";
+      this.timerSeconds = Math.max(10, Number(this.app.getGameSettings().draw_guess_round_sec) || 90);
+      this.timerLeft = this.timerSeconds;
+      this.wordDeck = this.app.shuffle(this.app.getWords().draw_guess || []);
+      this.currentWord = this.wordDeck.pop() || "";
       this.wordVisible = false;
       this.mode = "relay";
       this.orientation = "h";
@@ -68,7 +70,7 @@
     render() {
       this.container.innerHTML = `
         <div class="module-topbar">
-          <div class="module-title">🎨 你画我猜 &amp; 盲画接力</div>
+          <div class="module-title">画笔接力赛 · 3 段盲画</div>
           <div class="topbar-group">
             <button class="pill-btn ${this.mode === "classic" ? "active-tab" : ""}" id="dg-mode-classic" type="button">常规画板</button>
             <button class="pill-btn ${this.mode === "relay" ? "active-tab" : ""}" id="dg-mode-relay" type="button">3段盲画接力</button>
@@ -86,7 +88,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:10px;">
               <span class="pill-btn" id="dg-phase-badge" style="color:var(--gold-hi);">第 1 棒 / 共 3 棒</span>
-              <span class="tabular" id="dg-timer" style="font-size:1.55rem;font-weight:900;color:var(--gold-hi);min-width:56px;text-align:center;">90s</span>
+              <span class="tabular" id="dg-timer" style="font-size:1.55rem;font-weight:900;color:var(--gold-hi);min-width:56px;text-align:center;">${this.timerSeconds}s</span>
               <button class="pill-btn" id="dg-timer-btn" type="button">开始计时</button>
             </div>
           </div>
@@ -206,9 +208,13 @@
 
     pickNextWord() {
       if (this.wordDeck.length === 0) {
-        this.wordDeck = this.app.shuffle(this.app.getWords().draw_guess || ["元旦快乐"]);
+        this.wordDeck = this.app.shuffle(this.app.getWords().draw_guess || []);
       }
-      this.currentWord = this.wordDeck.pop() || "元旦快乐";
+      this.currentWord = this.wordDeck.pop() || "";
+      if (!this.currentWord) {
+        this.currentWord = "词库为空，请老师在配置端添加画猜词条";
+        this.app.toast("画猜词库为空，请先在配置端添加词条", true);
+      }
     },
 
     _refreshWord() {
@@ -316,7 +322,7 @@
         try { this.canvas.setPointerCapture(e.pointerId); } catch (_err) {}
       }
       const pt = this._pointFromEvent(e);
-      const strokeColor = this.isEraser ? "#f9f6ee" : this.color;
+      const strokeColor = this.isEraser ? "#fff8eb" : this.color;
       const strokeWidth = this.isEraser ? Math.max(22, this.lineWidth * 2.2) : this.lineWidth;
       const rec = {
         x: pt.x,
@@ -404,7 +410,7 @@
     _redrawAll() {
       if (!this.ctx) return;
       const { w, h } = this._logicalSize();
-      this.ctx.fillStyle = "#f9f6ee";
+      this.ctx.fillStyle = "#fff8eb";
       this.ctx.fillRect(0, 0, w, h);
       this._drawGuides();
       for (const stroke of this.strokes) {
@@ -465,7 +471,7 @@
         this._redrawAll();
         this._updateRelayUI(true);
         if (window.FX) {
-          window.FX.confetti(["#f5d78e", "#ffcc33", "#4aa3ff", "#ff5e62"], 48);
+          window.FX.confetti(["#fae09b", "#d9a63c", "#c82828", "#fff8eb"], 56);
         }
       }
     },
@@ -530,7 +536,7 @@
         html.push(
           `<div class="relay-curtain" style="${style}">
             <span>🔒 第 ${i + 1} 棒已封存</span>
-            ${isAdjacent ? '<span style="font-size:0.88rem;color:#c9d1e4;">边缘保留 10% 接力线</span>' : ""}
+            ${isAdjacent ? '<span style="font-size:0.88rem;color:var(--ink-muted);">边缘保留 10% 接力线</span>' : ""}
           </div>`
         );
       }
@@ -555,7 +561,7 @@
       this._stopReplay();
       this.replaying = true;
       const { w, h } = this._logicalSize();
-      this.ctx.fillStyle = "#f9f6ee";
+      this.ctx.fillStyle = "#fff8eb";
       this.ctx.fillRect(0, 0, w, h);
 
       const badge = this.container.querySelector("#dg-replay-badge");
