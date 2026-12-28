@@ -1788,36 +1788,12 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 }
 
 
-/* ---------- AI 生成国潮红金舞台壁纸（纯本地离线） ---------- */
-body {
-  background-color: #240305;
-  background-image:
-    linear-gradient(180deg, rgba(36, 4, 8, 0.28) 0%, rgba(28, 3, 6, 0.42) 55%, rgba(20, 2, 4, 0.68) 100%),
-    url("assets/guofeng-bg.jpg");
-  background-size: cover;
-  background-position: center top;
-  background-repeat: no-repeat;
-}
-
-/* 大屏触控人体工学：让子模块顶栏按钮更大更好按，减少贴顶误触 */
-.module-topbar {
-  padding: 6px 14px;
-  min-height: 56px;
-  background: rgba(58, 8, 12, 0.58);
-  border: 1px solid rgba(242, 204, 118, 0.28);
-  border-radius: 16px;
-}
-.module-topbar .pill-btn {
-  min-height: 42px;
-  padding: 8px 16px;
-  font-size: 0.98rem;
-}
-
-
-/* ---------- 平面现代国风元旦皮肤（高性能零重模糊） ---------- */
+/* ---------- 平面现代国风元旦皮肤（轻量美学毛玻璃 + 高对比度） ---------- */
 :root {
   --gf-ivory: #fbf4e4;
   --gf-paper: #fffaf0;
+  --gf-glass: rgba(255, 250, 240, 0.76);
+  --gf-glass-strong: rgba(255, 250, 240, 0.86);
   --gf-red: #b82924;
   --gf-red-dark: #871c19;
   --gf-gold: #c9922c;
@@ -1828,7 +1804,7 @@ body {
 body {
   background-color: var(--gf-ivory);
   background-image:
-    linear-gradient(180deg, rgba(251, 244, 228, 0.12) 0%, rgba(251, 244, 228, 0.24) 100%),
+    linear-gradient(180deg, rgba(251, 244, 228, 0.14) 0%, rgba(251, 244, 228, 0.28) 100%),
     url("assets/guofeng-bg.jpg");
   background-size: cover;
   background-position: center center;
@@ -1836,20 +1812,55 @@ body {
   color: var(--gf-ink);
 }
 
-/* 移除重型 backdrop-filter，用平面宣纸实色 + 精致金红细边保持满帧流畅 */
+/* 顶部标题区：修正浅色宣纸底上的深朱砂/徽墨对比度，避免浅金文字看不清 */
+.lobby-eyebrow {
+  background: var(--gf-glass-strong);
+  border: 1.5px solid rgba(201, 146, 44, 0.65);
+  color: var(--gf-red-dark);
+  backdrop-filter: blur(8px) saturate(1.2);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+}
+.lobby-title {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--gf-red-dark);
+  -webkit-text-fill-color: var(--gf-red-dark);
+  filter: none;
+  text-shadow: 0 2px 0 rgba(255, 250, 240, 0.85);
+}
+.lobby-subtitle {
+  color: var(--gf-muted);
+  font-weight: 600;
+}
+.lobby-rule {
+  color: var(--gf-red-dark);
+}
+.lobby-rule span {
+  background: linear-gradient(90deg, transparent, var(--gf-gold));
+}
+.lobby-rule b {
+  border-color: var(--gf-gold);
+  background: rgba(255, 250, 240, 0.82);
+  color: var(--gf-red-dark);
+}
+
+/* 轻量美学毛玻璃：仅作用于悬浮导航与卡片外层，低模糊半径兼顾质感与帧率 */
 .stage-nav,
 .top-icon-btn,
 .module-topbar,
 .game-card,
 .program-card {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: var(--gf-glass);
+  backdrop-filter: blur(10px) saturate(1.25);
+  -webkit-backdrop-filter: blur(10px) saturate(1.25);
 }
 
 .stage-nav {
-  background: rgba(255, 250, 240, 0.94);
-  border: 1.5px solid rgba(184, 41, 36, 0.28);
-  box-shadow: 0 8px 24px rgba(102, 24, 18, 0.12);
+  border: 1.5px solid rgba(184, 41, 36, 0.24);
+  box-shadow:
+    0 8px 24px rgba(102, 24, 18, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 .stage-tab { color: var(--gf-muted); }
 .stage-tab.active-tab {
@@ -1858,17 +1869,44 @@ body {
   border-color: var(--gf-red-dark);
 }
 
+.top-icon-btn {
+  color: var(--gf-red-dark);
+  border: 1.5px solid rgba(201, 146, 44, 0.5);
+  box-shadow:
+    0 6px 18px rgba(102, 24, 18, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* 大屏触控人体工学：统一浅色国风毛玻璃子模块顶栏，加高按钮防误触 */
+.module-topbar {
+  padding: 6px 14px;
+  min-height: 56px;
+  border: 1.5px solid rgba(201, 146, 44, 0.45);
+  border-radius: 16px;
+  color: var(--gf-ink);
+  box-shadow:
+    0 6px 20px rgba(102, 24, 18, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.module-topbar .pill-btn {
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 0.98rem;
+}
+
 .game-card,
 .program-card {
-  background: rgba(255, 250, 240, 0.92);
-  border: 1.5px solid rgba(201, 146, 44, 0.45);
+  border: 1.5px solid rgba(201, 146, 44, 0.48);
   color: var(--gf-ink);
-  box-shadow: 0 6px 18px rgba(102, 24, 18, 0.08);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+  box-shadow:
+    0 6px 18px rgba(102, 24, 18, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease;
 }
 .game-card:hover,
 .program-card:hover {
   transform: translateY(-4px);
+  background: var(--gf-glass-strong);
   border-color: var(--gf-red);
 }
 .game-card .card-title,
@@ -1887,7 +1925,7 @@ body {
   font-size: 2rem;
   font-weight: 900;
   border-radius: 16px;
-  background: var(--gf-paper);
+  background: rgba(255, 250, 240, 0.88);
   color: var(--gf-ink);
   border: 2px solid rgba(201, 146, 44, 0.55);
 }
