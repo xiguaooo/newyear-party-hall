@@ -20,7 +20,7 @@
     app: null,
     canvas: null,
     ctx: null,
-    mode: "relay", // "classic" | "relay"
+    mode: "classic", // "classic" | "relay"
     orientation: "h", // "h" (左中右) | "v" (上中下)
     phase: 0, // 0, 1, 2
     revealed: false,
@@ -47,7 +47,7 @@
       this.wordDeck = this.app.shuffle(this.app.getWords().draw_guess || []);
       this.currentWord = this.wordDeck.pop() || "";
       this.wordVisible = false;
-      this.mode = "relay";
+      this.mode = "classic";
       this.orientation = "h";
       this.resetBoard(false);
       this.render();

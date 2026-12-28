@@ -9,7 +9,7 @@ on:
 jobs:
   test-and-build:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -19,14 +19,23 @@ jobs:
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Verify mirrored frontend assets
+      - name: Verify mirrored frontend assets and scripts
         shell: bash
         run: |
           diff -u src/offline-backend.js src-admin/offline-backend.js
           diff -u src/defaults.json src-admin/defaults.json
+          test -f src/assets/guofeng-bg.jpg
           test -f scripts/启动晚会大屏.bat
           test -f scripts/start-hall.ps1
           test -f scripts/start-hall.sh
+          python3 -c '
+          from pathlib import Path
+          ps1 = Path("scripts/start-hall.ps1").read_bytes()
+          assert ps1.startswith(b"\xef\xbb\xbf"), "start-hall.ps1 must have UTF-8 BOM for PowerShell 5.1"
+          assert b"\n" not in ps1.replace(b"\r\n", b""), "start-hall.ps1 must use CRLF"
+          bat = Path("scripts/启动晚会大屏.bat").read_bytes()
+          assert b"\n" not in bat.replace(b"\r\n", b""), "启动晚会大屏.bat must use CRLF"
+          '
 
       - name: Verify JS syntax
         shell: bash
@@ -38,23 +47,14 @@ jobs:
       - name: Run workspace tests
         run: cargo test --workspace --locked
 
-      - name: Install Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+      - name: Build two standalone executables (no heavy installers)
+        run: cargo build --release --workspace --locked --bins
 
-      - name: Build big-screen app
-        working-directory: src-tauri
-        run: cargo tauri build
-
-      - name: Build teacher config app
-        working-directory: src-tauri-admin
-        run: cargo tauri build
-
-      - name: Upload Windows artifacts
+      - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
-          name: newyear-party-windows-offline
+          name: newyear-party-windows-exes
           path: |
             target/release/newyear-party-hall.exe
             target/release/party-config-tool.exe
-            target/release/bundle/**
           if-no-files-found: error

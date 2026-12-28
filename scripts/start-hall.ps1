@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$Root = ""
 )
 
@@ -53,6 +53,13 @@ try {
 }
 $is64 = [Environment]::Is64BitOperatingSystem
 Write-Log "INFO" "系统位数：$(if ($is64) { '64 位' } else { '32 位（建议使用 64 位系统）' })"
+
+
+Write-Log "INFO" ("处理器核心数：{0} / 用户名：{1} / 计算机名：{2}" -f [Environment]::ProcessorCount, [Environment]::UserName, [Environment]::MachineName)
+try {
+  $disk = Get-PSDrive -Name ($Root.Substring(0, 1)) -ErrorAction Stop
+  Write-Log "INFO" ("所在磁盘剩余空间：{0:N2} GB" -f ($disk.Free / 1GB))
+} catch { }
 
 # 2. 主程序
 $exe = Join-Path $Root "newyear-party-hall.exe"

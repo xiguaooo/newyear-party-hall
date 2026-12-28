@@ -118,25 +118,33 @@ fn export_deploy_bundle(output_dir: String, lock: Lock<'_>) -> Result<BundleRepo
 }
 
 #[tauri::command]
-fn pick_folder() -> Result<Option<String>, String> {
-    Ok(rfd::FileDialog::new()
-        .set_title("选择 U 盘部署包输出文件夹")
-        .pick_folder()
-        .map(|p| p.to_string_lossy().into_owned()))
+async fn pick_folder() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("选择 U 盘部署包输出文件夹")
+            .pick_folder()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| format!("打开文件夹选择框失败: {e}"))
 }
 
 #[tauri::command]
-fn pick_media_file(kind: String) -> Result<Option<String>, String> {
-    let dialog = rfd::FileDialog::new().set_title("选择要导入的媒体文件");
-    let dialog = match kind.as_str() {
-        "video" => dialog.add_filter("视频文件", &["mp4", "webm", "mov", "mkv", "m4v", "avi"]),
-        "audio" => dialog.add_filter("音频文件", &["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"]),
-        "cover" => dialog.add_filter("封面图片", &["jpg", "jpeg", "png", "webp", "gif"]),
-        _ => dialog,
-    };
-    Ok(dialog
-        .pick_file()
-        .map(|p| p.to_string_lossy().into_owned()))
+async fn pick_media_file(kind: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = rfd::FileDialog::new().set_title("选择要导入的媒体文件");
+        let dialog = match kind.as_str() {
+            "video" => dialog.add_filter("视频文件", &["mp4", "webm", "mov", "mkv", "m4v", "avi"]),
+            "audio" => dialog.add_filter("音频文件", &["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"]),
+            "cover" => dialog.add_filter("封面图片", &["jpg", "jpeg", "png", "webp", "gif"]),
+            _ => dialog,
+        };
+        dialog
+            .pick_file()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|e| format!("打开文件选择框失败: {e}"))
 }
 
 #[tauri::command]

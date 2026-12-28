@@ -17,7 +17,6 @@
 
   const GAME_ROUTES = [
     "number-bomb",
-    "idiom-chain",
     "draw-guess",
     "bomb-pass",
     "quiz-show",

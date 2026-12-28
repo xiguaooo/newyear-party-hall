@@ -36,7 +36,8 @@ pub fn media_root_for_config_dir(config_dir: &Path) -> PathBuf {
 /// Resolves a validated `media/...` path inside the deployment root, guarding
 /// against traversal and symlink escapes.
 pub fn resolve_media_path(config_dir: &Path, relative: &str) -> Result<PathBuf, String> {
-    let rel = relative.trim();
+    let normalized = relative.trim().replace('\\', "/");
+    let rel = normalized.as_str();
     if !is_safe_media_path(rel) {
         return Err("媒体路径必须位于 media/ 目录内且使用相对路径".into());
     }
@@ -341,7 +342,8 @@ fn handle_client(mut stream: TcpStream, root: &Arc<RwLock<PathBuf>>) -> std::io:
             return Ok(());
         }
     };
-    let rel = decoded.trim_start_matches('/');
+    let normalized_rel = decoded.replace('\\', "/");
+    let rel = normalized_rel.trim_start_matches('/');
     if !is_safe_media_path(rel) {
         respond_simple(&mut stream, "403 Forbidden", "仅允许访问 media/ 目录下的相对路径");
         return Ok(());

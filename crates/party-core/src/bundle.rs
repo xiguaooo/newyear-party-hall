@@ -121,9 +121,11 @@ pub fn export_deploy_bundle(
     let stored = read_stored(config_dir)?;
     let preflight = check_program_media_in_dir(config_dir)?;
     let bundle_dir = bundle_root_path(output_dir);
-    if bundle_dir.exists() {
-        fs::remove_dir_all(&bundle_dir)
-            .map_err(|e| format!("清理旧部署包失败 ({}): {e}", bundle_dir.display()))?;
+    // Preserve existing logs/ and manually placed executables when updating a USB bundle.
+    let stale_config = bundle_dir.join("config");
+    if stale_config.exists() {
+        fs::remove_dir_all(&stale_config)
+            .map_err(|e| format!("更新部署包 config 目录失败 ({}): {e}", stale_config.display()))?;
     }
     let config_out = bundle_dir.join("config");
     fs::create_dir_all(&config_out)

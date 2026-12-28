@@ -123,8 +123,8 @@ h1, h2, h3, p { margin-top: 0; }
   border-radius: 999px;
   background: rgba(32, 4, 7, 0.56);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(20px) saturate(1.5);
-  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 238, 200, 0.25), 0 0 30px rgba(255, 180, 60, 0.14);
 }
 .stage-tab {
@@ -170,8 +170,8 @@ h1, h2, h3, p { margin-top: 0; }
   background: rgba(32, 4, 7, 0.56);
   color: var(--gold-hi);
   cursor: pointer;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 238, 200, 0.2);
   transition: transform 0.14s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
@@ -188,8 +188,8 @@ h1, h2, h3, p { margin-top: 0; }
 .paper-card {
   border-radius: var(--radius-lg);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(18px) saturate(1.45);
-  -webkit-backdrop-filter: blur(18px) saturate(1.45);
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
 }
 .glass-card {
   position: relative;
@@ -1226,7 +1226,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .charades-wing.is-pressed { transform: scale(0.96); }
 .charades-wing.skip { background: linear-gradient(160deg, rgba(110, 14, 16, 0.9), rgba(150, 28, 24, 0.88)); color: var(--gold-hi); border-color: rgba(255, 180, 140, 0.6); backdrop-filter: blur(14px); }
 .charades-wing.pass { background: linear-gradient(160deg, rgba(47, 143, 91, 0.92), rgba(26, 88, 56, 0.9)); color: var(--gold-hi); border-color: #a9dbb9; backdrop-filter: blur(14px); }
-.charades-center { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; background: linear-gradient(150deg, rgba(255, 248, 235, 0.94), rgba(255, 239, 212, 0.88)); color: var(--ink-main); border: 2px solid var(--paper-border); border-radius: 20px; padding: 18px; backdrop-filter: blur(18px); box-shadow: 0 14px 38px rgba(20, 2, 4, 0.34), 0 0 26px rgba(255, 190, 80, 0.16); }
+.charades-center { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; background: linear-gradient(150deg, rgba(255, 248, 235, 0.94), rgba(255, 239, 212, 0.88)); color: var(--ink-main); border: 2px solid var(--paper-border); border-radius: 20px; padding: 18px; backdrop-filter: blur(8px); box-shadow: 0 14px 38px rgba(20, 2, 4, 0.34), 0 0 26px rgba(255, 190, 80, 0.16); }
 .charades-timer { font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 900; color: var(--bg-crimson); line-height: 1; }
 .charades-timer.urgent { color: var(--danger); animation: urgentBlink 0.55s ease-in-out infinite; }
 .charades-word { width: 100%; min-height: 1.3em; font-size: clamp(2.4rem, 5vw, 4.4rem); font-weight: 900; line-height: 1.25; color: var(--ink-main); letter-spacing: 0.06em; }
@@ -1255,7 +1255,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .wyr-prompt { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .wyr-prompt h2 { margin: 0; font-size: clamp(1.1rem, 1.5vw, 1.45rem); color: var(--gold-hi); font-weight: 900; text-shadow: 0 0 14px rgba(255, 190, 80, 0.4); }
 .wyr-cards { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 10px; }
-.wyr-side { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 12px 14px 10px; border-radius: 22px; color: var(--ink-main); border: 2px solid; overflow: hidden; backdrop-filter: blur(18px); box-shadow: 0 14px 36px rgba(20, 2, 4, 0.32); transition: transform 0.2s ease, box-shadow 0.2s ease; }
+.wyr-side { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 12px 14px 10px; border-radius: 22px; color: var(--ink-main); border: 2px solid; overflow: hidden; backdrop-filter: blur(8px); box-shadow: 0 14px 36px rgba(20, 2, 4, 0.32); transition: transform 0.2s ease, box-shadow 0.2s ease; }
 .wyr-side:hover { transform: translateY(-3px) scale(1.006); box-shadow: 0 18px 42px rgba(20, 2, 4, 0.38), 0 0 26px rgba(255, 190, 80, 0.3); }
 .wyr-side-a { background: linear-gradient(155deg, rgba(255, 248, 235, 0.94), rgba(255, 215, 200, 0.88)); border-color: #e0483a; }
 .wyr-side-b { background: linear-gradient(155deg, rgba(255, 248, 235, 0.94), rgba(255, 234, 188, 0.9)); border-color: #e0a83a; }
@@ -1785,4 +1785,114 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
   .prog-audio-stage { grid-template-columns: 1fr; justify-items: center; text-align: center; overflow-y: auto; }
   .prog-audio-info { align-items: center; }
   .prog-spectrum { height: 90px; }
+}
+
+
+/* ---------- AI 生成国潮红金舞台壁纸（纯本地离线） ---------- */
+body {
+  background-color: #240305;
+  background-image:
+    linear-gradient(180deg, rgba(36, 4, 8, 0.28) 0%, rgba(28, 3, 6, 0.42) 55%, rgba(20, 2, 4, 0.68) 100%),
+    url("assets/guofeng-bg.jpg");
+  background-size: cover;
+  background-position: center top;
+  background-repeat: no-repeat;
+}
+
+/* 大屏触控人体工学：让子模块顶栏按钮更大更好按，减少贴顶误触 */
+.module-topbar {
+  padding: 6px 14px;
+  min-height: 56px;
+  background: rgba(58, 8, 12, 0.58);
+  border: 1px solid rgba(242, 204, 118, 0.28);
+  border-radius: 16px;
+}
+.module-topbar .pill-btn {
+  min-height: 42px;
+  padding: 8px 16px;
+  font-size: 0.98rem;
+}
+
+
+/* ---------- 平面现代国风元旦皮肤（高性能零重模糊） ---------- */
+:root {
+  --gf-ivory: #fbf4e4;
+  --gf-paper: #fffaf0;
+  --gf-red: #b82924;
+  --gf-red-dark: #871c19;
+  --gf-gold: #c9922c;
+  --gf-ink: #381a14;
+  --gf-muted: #75493b;
+}
+
+body {
+  background-color: var(--gf-ivory);
+  background-image:
+    linear-gradient(180deg, rgba(251, 244, 228, 0.12) 0%, rgba(251, 244, 228, 0.24) 100%),
+    url("assets/guofeng-bg.jpg");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+  color: var(--gf-ink);
+}
+
+/* 移除重型 backdrop-filter，用平面宣纸实色 + 精致金红细边保持满帧流畅 */
+.stage-nav,
+.top-icon-btn,
+.module-topbar,
+.game-card,
+.program-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.stage-nav {
+  background: rgba(255, 250, 240, 0.94);
+  border: 1.5px solid rgba(184, 41, 36, 0.28);
+  box-shadow: 0 8px 24px rgba(102, 24, 18, 0.12);
+}
+.stage-tab { color: var(--gf-muted); }
+.stage-tab.active-tab {
+  background: var(--gf-red);
+  color: #fff8eb;
+  border-color: var(--gf-red-dark);
+}
+
+.game-card,
+.program-card {
+  background: rgba(255, 250, 240, 0.92);
+  border: 1.5px solid rgba(201, 146, 44, 0.45);
+  color: var(--gf-ink);
+  box-shadow: 0 6px 18px rgba(102, 24, 18, 0.08);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+.game-card:hover,
+.program-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--gf-red);
+}
+.game-card .card-title,
+.program-card .prog-title { color: var(--gf-red-dark); text-shadow: none; }
+.game-card .card-desc { color: var(--gf-muted); }
+
+/* 幸运数字雷：超大号靠下触控键盘，方便教室大屏站立点按 */
+.nb-pad-wrap {
+  max-width: 560px;
+  gap: 14px;
+  margin-top: auto;
+  padding-bottom: 12px;
+}
+.nb-key {
+  min-height: 76px;
+  font-size: 2rem;
+  font-weight: 900;
+  border-radius: 16px;
+  background: var(--gf-paper);
+  color: var(--gf-ink);
+  border: 2px solid rgba(201, 146, 44, 0.55);
+}
+.nb-key.ok {
+  background: var(--gf-red);
+  color: #fff8eb;
+  border-color: var(--gf-red-dark);
 }
