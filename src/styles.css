@@ -1081,7 +1081,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .topbar-group { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
 
 /* ============================================================
- * 九大互动游戏布局（统一套用流光毛玻璃皮肤）
+ * 八大互动游戏布局（统一套用流光毛玻璃皮肤）
  * ============================================================ */
 /* 1. 幸运数字雷 */
 .nb-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 14px; }
@@ -1101,39 +1101,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .nb-key-soft { background: #f1dcb4; font-size: 1.2rem; color: var(--ink-muted); }
 .nb-key-go { background: linear-gradient(135deg, #b3261f, var(--bg-crimson)); color: var(--gold-hi); border-color: var(--gold-mid); font-size: 1.35rem; box-shadow: 0 0 18px rgba(255, 120, 60, 0.4); }
 
-/* 2. 成语飞花令 */
-.ic-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.72fr); gap: 14px; }
-.ic-main { display: flex; flex-direction: column; gap: 9px; }
-.ic-topline { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.ic-label { color: var(--ink-muted); font-weight: 800; font-size: 0.9rem; margin-bottom: 2px; }
-.ic-current { font-size: clamp(2rem, 4.6vw, 4rem); font-weight: 900; line-height: 1.15; color: var(--ink-main); letter-spacing: 0.05em; }
-.ic-tail { display: inline-flex; align-items: center; justify-content: center; min-width: 1.12em; padding: 0 0.08em; border-radius: 10px; background: linear-gradient(135deg, var(--gold-hi), var(--gold-mid)); color: var(--bg-crimson); box-shadow: 0 0 18px rgba(255, 200, 90, 0.55); }
-.ic-ring-wrap { flex: none; text-align: center; }
-.ic-ring { position: relative; width: 120px; height: 120px; }
-.ic-ring-seg { position: absolute; left: 50%; top: 50%; width: 10px; height: 20px; margin: -10px 0 0 -5px; border-radius: 6px; background: var(--bg-crimson); transform-origin: 50% 50%; transition: opacity 0.16s ease; }
-.ic-ring-seg.is-off { opacity: 0.14; }
-.ic-ring.is-urgent .ic-ring-seg { background: var(--danger); animation: urgentBlink 0.62s ease-in-out infinite; }
-.ic-ring-num { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 2.1rem; font-weight: 900; color: var(--bg-crimson); }
-.ic-ring-label { color: var(--ink-muted); font-size: 0.78rem; font-weight: 800; }
-.ic-hint { padding: 8px 12px; border-radius: 10px; background: #f6e5c1; color: var(--ink-main); font-weight: 800; font-size: 0.98rem; }
-.ic-input-row { display: flex; gap: 8px; align-items: stretch; }
-.ic-input { flex: 1; min-width: 0; font-size: 1.05rem; }
-.ic-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ic-score { margin-left: auto; color: var(--ink-muted); font-weight: 800; font-size: 0.94rem; }
-.ic-score b { color: var(--bg-crimson); font-size: 1.18rem; }
-.ic-message { min-height: 42px; color: var(--ink-muted); font-size: 0.92rem; line-height: 1.5; }
-.ic-history-card { display: flex; flex-direction: column; min-height: 0; }
-.ic-history-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.ic-history-head h3 { margin: 0; color: var(--bg-crimson); font-size: 1.2rem; }
-.ic-lantern-wall { flex: 1; min-height: 0; display: flex; align-items: flex-start; gap: 10px; overflow-x: auto; overflow-y: hidden; padding: 8px 4px 10px; touch-action: pan-x; }
-.ic-lantern { position: relative; flex: none; width: 132px; padding: 20px 8px 12px; text-align: center; border-radius: 16px / 22px; background: linear-gradient(160deg, #d92d20, #8f1f1f); color: var(--gold-hi); border: 2px solid var(--gold-mid); box-shadow: 0 0 20px rgba(255, 160, 70, 0.35); }
-.ic-lantern-cap { position: absolute; top: -8px; left: 50%; width: 44px; height: 8px; transform: translateX(-50%); border-radius: 4px; background: var(--gold-mid); }
-.ic-lantern b { display: block; font-size: 1.18rem; letter-spacing: 0.08em; line-height: 1.35; }
-.ic-lantern small { display: block; margin-top: 4px; font-size: 0.72rem; opacity: 0.8; }
-.ic-lantern.is-current { border-color: #fff1c9; transform: translateY(4px); }
-.ic-lantern.is-current::after { content: "当前"; position: absolute; right: 4px; top: 4px; font-size: 0.64rem; background: var(--gold-hi); color: var(--bg-crimson); border-radius: 6px; padding: 1px 4px; font-weight: 900; }
-
-/* 3. 画笔接力 */
+/* 2. 画笔接力 */
 .draw-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 7px; }
 .draw-prompt-bar { flex: none; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 7px 13px; background: var(--paper); color: var(--ink-main); border: 2px solid var(--paper-border); border-radius: 14px; box-shadow: 0 8px 20px rgba(20, 2, 4, 0.25); }
 .draw-prompt-bar .pill-btn { background: var(--paper-warm); color: var(--ink-main) !important; border-color: var(--paper-border); }
@@ -1155,7 +1123,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .relay-curtain.revealed-v { transform: translateY(-102%); opacity: 0; }
 .relay-lock-zone { position: absolute; z-index: 1; display: flex; align-items: center; justify-content: center; background: rgba(78, 12, 12, 0.28); color: rgba(255, 246, 229, 0.78); font-weight: 800; font-size: 0.88rem; border: 1px dashed rgba(255, 221, 160, 0.5); }
 
-/* 4. 击鼓传福 */
+/* 3. 击鼓传福 */
 .bp-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr); gap: 14px; }
 .bp-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 7px; padding: 14px 20px; }
 .bp-topic-label { color: var(--ink-muted); font-weight: 800; font-size: 0.88rem; }
@@ -1172,7 +1140,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .bp-rules p { color: var(--ink-muted); line-height: 1.7; font-size: 0.95rem; margin-bottom: 10px; }
 .bp-round { display: inline-flex; padding: 5px 14px; border-radius: 999px; background: #f3dfb8; color: var(--bg-crimson); font-weight: 900; }
 
-/* 5. 元旦趣味闯关 */
+/* 4. 元旦趣味闯关 */
 .qs-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 14px; }
 .qs-main { display: flex; flex-direction: column; gap: 8px; }
 .qs-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -1202,7 +1170,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .team-btn.minus { background: #fbe1de; color: #8f1f1f; }
 .team-btn.clear { background: #f2e5cf; color: var(--ink-muted); }
 
-/* 6. 猜梗大挑战 */
+/* 5. 猜梗大挑战 */
 .eg-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr); gap: 14px; }
 .eg-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 9px; }
 .eg-meta { width: 100%; display: flex; align-items: center; justify-content: space-between; }
@@ -1219,7 +1187,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .eg-tips h3 { color: var(--bg-crimson); font-size: 1.25rem; margin-bottom: 10px; }
 .eg-tips p { color: var(--ink-muted); line-height: 1.7; font-size: 0.95rem; margin-bottom: 10px; }
 
-/* 7. 你比我猜 / 抢答 */
+/* 6. 你比我猜 / 抢答 */
 .charades-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(110px, 13vw, 175px) minmax(0, 1fr) clamp(110px, 13vw, 175px); gap: 12px; }
 .charades-wing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 20px; border: 2px solid var(--gold-mid); font-size: clamp(1.05rem, 1.4vw, 1.45rem); font-weight: 900; cursor: pointer; transition: transform 0.1s ease, box-shadow 0.18s ease; padding: 12px 8px; }
 .charades-wing:hover { box-shadow: 0 0 24px rgba(255, 190, 80, 0.5); }
@@ -1250,7 +1218,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .buzzer-win-banner { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: rgba(20, 2, 4, 0.72); backdrop-filter: blur(10px); animation: cardIn 0.24s ease-out; }
 .buzzer-win-banner .btn-outline { color: #fff8eb; border-color: #fff8eb; background: rgba(0, 0, 0, 0.22); }
 
-/* 8. 默契二选一 */
+/* 7. 默契二选一 */
 .wyr-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 9px; }
 .wyr-prompt { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .wyr-prompt h2 { margin: 0; font-size: clamp(1.1rem, 1.5vw, 1.45rem); color: var(--gold-hi); font-weight: 900; text-shadow: 0 0 14px rgba(255, 190, 80, 0.4); }
@@ -1276,7 +1244,7 @@ select.text-input, select { min-height: 38px; padding: 6px 10px; border-radius: 
 .wyr-bar-b { right: 0; transform-origin: right center; background: linear-gradient(90deg, #fae09b, #ffb020); box-shadow: 0 0 14px rgba(255, 190, 70, 0.5); }
 .wyr-result-text { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; color: var(--ink-main); font-weight: 900; }
 
-/* 9. 新年祈愿签 */
+/* 8. 新年祈愿签 */
 .bw-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
 .bw-pending-bar { flex: none; padding: 7px 12px; border-radius: 10px; background: #fae09b; color: #7e1717; font-weight: 800; font-size: 0.9rem; }
 .bw-lot-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 14px; }
@@ -1843,6 +1811,47 @@ body {
   border-color: var(--gf-gold);
   background: rgba(255, 250, 240, 0.82);
   color: var(--gf-red-dark);
+}
+
+/* 节目页 / 模块顶栏：同样改深朱砂/徽墨，浅金字压宣纸底不可读 */
+.programs-eyebrow {
+  background: var(--gf-glass-strong);
+  border: 1.5px solid rgba(201, 146, 44, 0.65);
+  color: var(--gf-red-dark);
+  box-shadow: none;
+  backdrop-filter: blur(8px) saturate(1.2);
+  -webkit-backdrop-filter: blur(8px) saturate(1.2);
+}
+.programs-title {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--gf-red-dark);
+  -webkit-text-fill-color: var(--gf-red-dark);
+  filter: none;
+  text-shadow: 0 2px 0 rgba(255, 250, 240, 0.85);
+}
+.programs-subtitle {
+  color: var(--gf-muted);
+  font-weight: 600;
+}
+.module-title {
+  color: var(--gf-red-dark);
+  text-shadow: none;
+}
+.module-topbar .pill-btn {
+  background: rgba(255, 250, 240, 0.88);
+  border: 1.5px solid rgba(201, 146, 44, 0.55);
+  color: var(--gf-red-dark);
+}
+.module-topbar .pill-btn:hover {
+  border-color: var(--gf-red);
+  box-shadow: 0 4px 14px rgba(102, 24, 18, 0.14);
+}
+.module-topbar .pill-btn.active-tab {
+  background: var(--gf-red);
+  border-color: var(--gf-red-dark);
+  color: #fff8eb;
 }
 
 /* 轻量美学毛玻璃：仅作用于悬浮导航与卡片外层，低模糊半径兼顾质感与帧率 */

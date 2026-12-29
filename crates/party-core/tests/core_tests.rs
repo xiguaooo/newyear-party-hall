@@ -102,7 +102,6 @@ fn creates_all_defaults_and_reads_bom() {
     assert!(payload.words.bomb_pass.len() >= 24);
     assert!(payload.words.charades.len() >= 30);
     assert!(payload.words.quiz.len() >= 22);
-    assert!(payload.words.idiom_chain.len() >= 24);
     assert!(payload.words.emoji_guess.len() >= 24);
     assert!(payload.words.would_you_rather.len() >= 20);
     assert!(payload.words.blessings_presets.len() >= 20);
@@ -126,6 +125,7 @@ fn legacy_words_and_prizes_get_defaults() {
         "draw_guess": ["旧画猜"],
         "bomb_pass": ["旧传福"],
         "charades": ["旧比划"],
+        "idiom_chain": ["旧成语词库应被忽略"],
         "quiz": [{ "question": "旧题", "answer": "旧答案" }]
     });
     write_json(tmp.path(), "words.json", &legacy_words);
@@ -137,7 +137,6 @@ fn legacy_words_and_prizes_get_defaults() {
     let payload = load_config_in_dir(tmp.path()).unwrap();
     assert_eq!(payload.words.draw_guess, vec!["旧画猜"]);
     assert_eq!(payload.words.quiz[0].category, "");
-    assert!(payload.words.idiom_chain.len() >= 24);
     assert!(payload.words.emoji_guess.len() >= 24);
     assert!(payload.words.would_you_rather.len() >= 20);
     assert!(payload.words.blessings_presets.len() >= 20);
@@ -592,7 +591,12 @@ fn import_media_copies_into_media_and_blocks_traversal() {
     assert!(resolve_media_path(&config, "media/../config/settings.json").is_err());
     assert!(resolve_media_path(&config, "/etc/passwd").is_err());
     assert!(resolve_media_path(&config, "config/settings.json").is_err());
-    assert!(resolve_media_path(&config, "media\\videos\\a.mp4").is_err());
+    // Windows 风格反斜杠相对路径应归一化后放行，且解析结果仍落在 media/ 内。
+    let backslash = resolve_media_path(&config, "media\\videos\\a.mp4").unwrap();
+    assert!(backslash.ends_with("media/videos/a.mp4") || backslash.ends_with(r"media\videos\a.mp4"));
+    // 反斜杠穿越必须继续拦截。
+    assert!(resolve_media_path(&config, "media\\..\\config\\settings.json").is_err());
+    assert!(resolve_media_path(&config, "..\\..\\etc\\passwd").is_err());
     assert!(resolve_media_path(&config, "media/videos/prog_001.mp4").is_ok());
 
     #[cfg(unix)]

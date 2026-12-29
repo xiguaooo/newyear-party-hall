@@ -8,7 +8,6 @@
     draw_guess: [],
     bomb_pass: [],
     charades: [],
-    idiom_chain: [],
     quiz: [],
     emoji_guess: [],
     would_you_rather: [],
@@ -446,7 +445,6 @@
         number_bomb_max: Number.isFinite(Number(g.number_bomb_max)) ? Number(g.number_bomb_max) : 100,
         bomb_pass_min_sec: Number.isFinite(Number(g.bomb_pass_min_sec)) ? Number(g.bomb_pass_min_sec) : 15,
         bomb_pass_max_sec: Number.isFinite(Number(g.bomb_pass_max_sec)) ? Number(g.bomb_pass_max_sec) : 45,
-        idiom_turn_sec: Number.isFinite(Number(g.idiom_turn_sec)) ? Number(g.idiom_turn_sec) : 30,
         charades_round_sec: Number.isFinite(Number(g.charades_round_sec)) ? Number(g.charades_round_sec) : 60,
         draw_guess_round_sec: Number.isFinite(Number(g.draw_guess_round_sec)) ? Number(g.draw_guess_round_sec) : 90,
       };
@@ -627,7 +625,7 @@
         const s = this.config.state || {};
         const l = this.getLotterySettings();
         statsEl.textContent =
-          `节目 ${this.getPrograms().length} 个 · 词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 成语 ${(w.idiom_chain || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
+          `节目 ${this.getPrograms().length} 个 · 词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
           `奖品 ${this.getPrizes().length} 种（余 ${this.getTotalStock()} 份） · 保底计数 SSR ${s.pity_since_ssr || 0}/${l.ssr_pity_threshold} · UR ${s.pity_since_ur || 0}/${l.ur_pity_threshold} · 最近备份 ${s.last_backup_at || "暂无"}`;
       }
     },

@@ -122,7 +122,6 @@ pub struct GameSettings {
     pub number_bomb_max: u32,
     pub bomb_pass_min_sec: u32,
     pub bomb_pass_max_sec: u32,
-    pub idiom_turn_sec: u32,
     pub charades_round_sec: u32,
     pub draw_guess_round_sec: u32,
 }
@@ -134,7 +133,6 @@ impl Default for GameSettings {
             number_bomb_max: 100,
             bomb_pass_min_sec: 15,
             bomb_pass_max_sec: 45,
-            idiom_turn_sec: 30,
             charades_round_sec: 60,
             draw_guess_round_sec: 90,
         }
@@ -206,9 +204,6 @@ impl Settings {
         if s.games.bomb_pass_min_sec < 5 || s.games.bomb_pass_min_sec >= s.games.bomb_pass_max_sec {
             s.games.bomb_pass_min_sec = 15;
             s.games.bomb_pass_max_sec = 45;
-        }
-        if s.games.idiom_turn_sec == 0 {
-            s.games.idiom_turn_sec = 30;
         }
         if s.games.charades_round_sec == 0 {
             s.games.charades_round_sec = 60;
@@ -346,8 +341,6 @@ pub struct WordsConfig {
     pub bomb_pass: Vec<String>,
     #[serde(default = "defaults::charades")]
     pub charades: Vec<String>,
-    #[serde(default = "defaults::idiom_chain")]
-    pub idiom_chain: Vec<String>,
     #[serde(default = "defaults::quiz")]
     pub quiz: Vec<QuizItem>,
     #[serde(default = "defaults::emoji_guess")]
@@ -889,14 +882,6 @@ pub fn validate_all(
             "击鼓传福最长时间必须大于最短时间",
         );
     }
-    if g.idiom_turn_sec == 0 {
-        r.error(
-            "settings",
-            sfile,
-            "games.idiom_turn_sec",
-            "成语飞花令回合时长必须大于 0",
-        );
-    }
     if g.charades_round_sec == 0 {
         r.error(
             "settings",
@@ -965,11 +950,10 @@ pub fn validate_all(
     }
 
     let wfile = "words.json";
-    let plain_fields: [(&str, &Vec<String>, usize); 5] = [
+    let plain_fields: [(&str, &Vec<String>, usize); 4] = [
         ("draw_guess", &words.draw_guess, 12),
         ("bomb_pass", &words.bomb_pass, 10),
         ("charades", &words.charades, 12),
-        ("idiom_chain", &words.idiom_chain, 24),
         ("blessings_presets", &words.blessings_presets, 20),
     ];
     for (field, items, warn_under) in plain_fields {

@@ -9,7 +9,7 @@ pub fn event_title() -> String {
 }
 
 pub fn event_subtitle() -> String {
-    "九大协作与脑洞玩法 · 七合一喜庆抽奖 · 离线大屏即开即玩".into()
+    "八大精选互动玩法 · 七合一喜庆抽奖 · 离线大屏即开即玩".into()
 }
 
 pub fn theme() -> String {
@@ -308,42 +308,6 @@ pub fn quiz() -> Vec<QuizItem> {
         .collect()
 }
 
-pub fn idiom_chain() -> Vec<String> {
-    vec![
-        "新年快乐",
-        "一帆风顺",
-        "万事如意",
-        "心想事成",
-        "马到成功",
-        "花开富贵",
-        "平安喜乐",
-        "前程似锦",
-        "喜气洋洋",
-        "步步高升",
-        "年年有余",
-        "团团圆圆",
-        "欢天喜地",
-        "张灯结彩",
-        "辞旧迎新",
-        "五福临门",
-        "吉星高照",
-        "大展宏图",
-        "未来可期",
-        "学业有成",
-        "笑口常开",
-        "好运连连",
-        "龙马精神",
-        "锦上添花",
-        "雪中送炭",
-        "画龙点睛",
-        "水滴石穿",
-        "胸有成竹",
-    ]
-    .into_iter()
-    .map(String::from)
-    .collect()
-}
-
 pub fn emoji_guess() -> Vec<EmojiGuessItem> {
     let rows = [
         ("🐔✈️🐶🦘", "鸡飞狗跳", "四种会飞会跳的小动物", "成语"),
@@ -482,7 +446,6 @@ pub fn words() -> WordsConfig {
         draw_guess: draw_guess(),
         bomb_pass: bomb_pass(),
         charades: charades(),
-        idiom_chain: idiom_chain(),
         quiz: quiz(),
         emoji_guess: emoji_guess(),
         would_you_rather: would_you_rather(),

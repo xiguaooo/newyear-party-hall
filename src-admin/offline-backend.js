@@ -159,7 +159,6 @@
     if (Number(g.number_bomb_min) >= Number(g.number_bomb_max)) add("error", "settings", "settings.json", "games.number_bomb_min", "数字雷最小值必须小于最大值");
     if (Number(g.bomb_pass_min_sec) < 5) add("error", "settings", "settings.json", "games.bomb_pass_min_sec", "击鼓传福最短时间不能少于 5 秒");
     if (Number(g.bomb_pass_min_sec) >= Number(g.bomb_pass_max_sec)) add("error", "settings", "settings.json", "games.bomb_pass_max_sec", "击鼓传福最长时间必须大于最短时间");
-    if (Number(g.idiom_turn_sec) <= 0) add("error", "settings", "settings.json", "games.idiom_turn_sec", "成语飞花令回合时长必须大于 0");
     if (Number(g.charades_round_sec) <= 0) add("error", "settings", "settings.json", "games.charades_round_sec", "你比我猜回合时长必须大于 0");
     if (Number(g.draw_guess_round_sec) <= 0) add("error", "settings", "settings.json", "games.draw_guess_round_sec", "画笔接力时长必须大于 0");
 
@@ -188,7 +187,6 @@
       ["draw_guess", 12],
       ["bomb_pass", 10],
       ["charades", 12],
-      ["idiom_chain", 24],
       ["blessings_presets", 20],
     ];
     plain.forEach(([field, min]) => {
@@ -304,7 +302,6 @@
       g.bomb_pass_min_sec = 15;
       g.bomb_pass_max_sec = 45;
     }
-    if (Number(g.idiom_turn_sec) <= 0) g.idiom_turn_sec = 30;
     if (Number(g.charades_round_sec) <= 0) g.charades_round_sec = 60;
     if (Number(g.draw_guess_round_sec) <= 0) g.draw_guess_round_sec = 90;
     return s;

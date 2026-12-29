@@ -147,7 +147,7 @@
       }).join('');
 
       root.innerHTML = `
-        ${Admin.pageHead('题库与词库', '8 个互动游戏题库集中管理，支持逐条编辑与批量粘贴导入。', `
+        ${Admin.pageHead('题库与词库', '7 个分类题库集中管理，支持逐条编辑与批量粘贴导入。', `
           <button id="word-add" class="btn btn-primary" type="button">＋ 新增词条</button>
           <button id="word-save" class="btn btn-primary" type="button">保存生效</button>
         `)}

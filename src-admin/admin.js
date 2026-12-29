@@ -17,7 +17,6 @@
     { key: 'draw_guess', label: '你画我猜', kind: 'plain', help: '每行一个词条', example: '晚自习偷吃辣条' },
     { key: 'bomb_pass', label: '击鼓传福', kind: 'plain', help: '每行一个题目', example: '说出一种冬天必吃的美食' },
     { key: 'charades', label: '你比我猜', kind: 'plain', help: '每行一个词条', example: '鸡飞狗跳' },
-    { key: 'idiom_chain', label: '成语飞花令', kind: 'plain', help: '每行一个成语或词条', example: '一帆风顺' },
     { key: 'quiz', label: '趣味闯关', kind: 'quiz', columns: ['题目', '答案', '分类'], help: '每行「题目|答案|分类」3 列，也支持 Tab 分隔', example: '“床前明月光”出自哪首诗？|《静夜思》|诗词' },
     { key: 'emoji_guess', label: '猜梗大挑战', kind: 'emoji', columns: ['线索', '答案', '提示', '分类'], help: '每行「线索|答案|提示|分类」4 列，也支持 Tab 分隔', example: '🐔✈️🐶🦘|鸡飞狗跳|四种会飞会跳的小动物|成语' },
     { key: 'would_you_rather', label: '默契二选一', kind: 'wyr', columns: ['A 选项', 'B 选项', '标签'], help: '每行「A 选项|B 选项|标签」3 列，也支持 Tab 分隔', example: '冬天早八多睡半小时|下课提前十分钟放学|校园日常' },
@@ -30,7 +29,6 @@
     { key: 'number_bomb_max', label: '数字雷最大值' },
     { key: 'bomb_pass_min_sec', label: '击鼓传福最短（秒）' },
     { key: 'bomb_pass_max_sec', label: '击鼓传福最长（秒）' },
-    { key: 'idiom_turn_sec', label: '成语飞花令回合（秒）' },
     { key: 'charades_round_sec', label: '你比我猜回合（秒）' },
     { key: 'draw_guess_round_sec', label: '画笔接力回合（秒）' },
   ];
@@ -259,7 +257,6 @@
     if (!s.games.number_bomb_max) s.games.number_bomb_max = 100;
     if (!s.games.bomb_pass_min_sec) s.games.bomb_pass_min_sec = 15;
     if (!s.games.bomb_pass_max_sec) s.games.bomb_pass_max_sec = 45;
-    if (!s.games.idiom_turn_sec) s.games.idiom_turn_sec = 30;
     if (!s.games.charades_round_sec) s.games.charades_round_sec = 60;
     if (!s.games.draw_guess_round_sec) s.games.draw_guess_round_sec = 90;
     if (typeof s.event_title !== 'string') s.event_title = '';
@@ -408,7 +405,6 @@
     if (Number.isInteger(g.number_bomb_min) && Number.isInteger(g.number_bomb_max) && g.number_bomb_min >= g.number_bomb_max) errors.push('数字雷最小值必须小于最大值');
     if (Number.isInteger(g.bomb_pass_min_sec) && g.bomb_pass_min_sec < 5) errors.push('击鼓传福最短时间不能少于 5 秒');
     if (Number.isInteger(g.bomb_pass_min_sec) && Number.isInteger(g.bomb_pass_max_sec) && g.bomb_pass_min_sec >= g.bomb_pass_max_sec) errors.push('击鼓传福最长时间必须大于最短时间');
-    if (Number.isInteger(g.idiom_turn_sec) && g.idiom_turn_sec <= 0) errors.push('成语飞花令回合时长必须大于 0');
     if (Number.isInteger(g.charades_round_sec) && g.charades_round_sec <= 0) errors.push('你比我猜回合时长必须大于 0');
     if (Number.isInteger(g.draw_guess_round_sec) && g.draw_guess_round_sec <= 0) errors.push('画笔接力回合时长必须大于 0');
     return errors;
