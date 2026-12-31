@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0%" stop-color="#0e241b"/>
+      <stop offset="100%" stop-color="#140407"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff0be"/>
+      <stop offset="50%" stop-color="#e8b858"/>
+      <stop offset="100%" stop-color="#b97e24"/>
+    </linearGradient>
+    <pattern id="lat" width="48" height="48" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 24 H48 M24 0 V48" stroke="#f4cd6e" stroke-width="1.2" opacity="0.1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <rect width="800" height="600" fill="url(#lat)"/>
+  <rect x="18" y="18" width="764" height="564" rx="24" fill="none" stroke="url(#gold)" stroke-width="5"/>
+  <rect x="30" y="30" width="740" height="540" rx="18" fill="none" stroke="#e8b858" stroke-width="1.6" opacity="0.65"/>
+  
+    <g transform="translate(110,88) scale(0.9)" opacity="0.35" fill="none" stroke="#f4cd6e" stroke-width="5" stroke-linecap="round">
+      <path d="M-60 20 H60 M-44 20 C-54 -8 -22 -24 -8 -10 C0 -34 38 -30 40 -4 C62 -10 68 20 48 20"/>
+    </g>
+  
+    <g transform="translate(690,88) scale(0.9)" opacity="0.35" fill="none" stroke="#f4cd6e" stroke-width="5" stroke-linecap="round">
+      <path d="M-60 20 H60 M-44 20 C-54 -8 -22 -24 -8 -10 C0 -34 38 -30 40 -4 C62 -10 68 20 48 20"/>
+    </g>
+  <g transform="translate(66,66)">
+    <rect x="-28" y="-28" width="56" height="56" rx="8" fill="#c82828" stroke="#f4cd6e" stroke-width="3"/>
+    <text x="0" y="14" text-anchor="middle" font-size="32" font-weight="900" fill="#fff3d2" font-family="'STSong','Songti SC',serif">2027</text>
+  </g>
+  <g transform="translate(712,68)">
+    <rect x="-76" y="-21" width="152" height="42" rx="21" fill="#5fe0a0" opacity="0.2"/>
+    <rect x="-76" y="-21" width="152" height="42" rx="21" fill="none" stroke="#5fe0a0" stroke-width="2"/>
+    <text x="0" y="7" text-anchor="middle" font-size="21" font-weight="900" fill="#ffe6a3">默契</text>
+  </g>
+  <g>
+    <circle cx="400" cy="266" r="186" fill="#5fe0a0" opacity="0.1"/>
+    
+    <g transform="translate(400,290)">
+      <path d="M-120 70 A120 130 0 0 1 120 70 Z" fill="#d63226" stroke="#f4cd6e" stroke-width="10"/>
+      <ellipse cx="0" cy="70" rx="146" ry="24" fill="#f4cd6e"/>
+      <circle cx="0" cy="-62" r="26" fill="#f4cd6e"/>
+      <path d="M-8 -150 L28 -150 L4 -108 L40 -108 L-14 -42 L-2 -92 L-32 -92 Z" fill="#fff3b0"/>
+    </g>
+    <text x="205" y="180" text-anchor="middle" font-size="44" font-weight="900" fill="#5fe0a0">你比我猜</text>
+    <text x="600" y="180" text-anchor="middle" font-size="44" font-weight="900" fill="#f4cd6e">极速抢答</text>
+  </g>
+  <g transform="translate(400,472)">
+    <rect x="-330" y="-40" width="660" height="78" rx="16" fill="#22070c" stroke="url(#gold)" stroke-width="3"/>
+    <text x="0" y="16" text-anchor="middle" font-size="42" font-weight="900" fill="#ffe9b5" letter-spacing="4" font-family="'PingFang SC','Hiragino Sans GB',sans-serif">你比我猜 &amp; 抢答</text>
+  </g>
+</svg>

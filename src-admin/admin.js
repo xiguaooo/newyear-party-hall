@@ -21,6 +21,7 @@
     { key: 'emoji_guess', label: '猜梗大挑战', kind: 'emoji', columns: ['线索', '答案', '提示', '分类'], help: '每行「线索|答案|提示|分类」4 列，也支持 Tab 分隔', example: '🐔✈️🐶🦘|鸡飞狗跳|四种会飞会跳的小动物|成语' },
     { key: 'would_you_rather', label: '默契二选一', kind: 'wyr', columns: ['A 选项', 'B 选项', '标签'], help: '每行「A 选项|B 选项|标签」3 列，也支持 Tab 分隔', example: '冬天早八多睡半小时|下课提前十分钟放学|校园日常' },
     { key: 'blessings_presets', label: '祈愿预设', kind: 'plain', help: '每行一条预设祝福语', example: '愿 2027 年所有的努力都不被辜负' },
+    { key: 'idiom_chain', label: '成语飞花令', kind: 'plain', help: '每行一个四字成语（首字可与前词尾字谐音相接）', example: '一帆风顺' },
   ];
   const WORD_META = {};
   WORD_TABS.forEach((t) => { WORD_META[t.key] = t; });
@@ -31,16 +32,18 @@
     { key: 'bomb_pass_max_sec', label: '击鼓传福最长（秒）' },
     { key: 'charades_round_sec', label: '你比我猜回合（秒）' },
     { key: 'draw_guess_round_sec', label: '画笔接力回合（秒）' },
+    { key: 'idiom_turn_sec', label: '飞花令单回合（秒）' },
   ];
   const PAGE_TITLES = {
     overview: '总览与校验',
-    programs: '节目单',
+    programs: '节目与放映片',
     prizes: '奖品池',
     lottery: '抽奖规则与模式',
     words: '题库与词库',
     roster: '班级名单',
     records: '中奖记录与祈愿审核',
     settings: '全局设置与备份恢复',
+    'lyric-turn': '歌词转身曲库',
   };
   const SECTIONS = ['programs', 'prizes', 'settings', 'words', 'roster'];
   const PAGE_SECTIONS = {
@@ -48,6 +51,7 @@
     prizes: ['prizes'],
     lottery: ['settings'],
     settings: ['settings'],
+    'lyric-turn': ['settings'],
     words: ['words'],
     roster: ['roster'],
     records: [],
@@ -259,6 +263,11 @@
     if (!s.games.bomb_pass_max_sec) s.games.bomb_pass_max_sec = 45;
     if (!s.games.charades_round_sec) s.games.charades_round_sec = 60;
     if (!s.games.draw_guess_round_sec) s.games.draw_guess_round_sec = 90;
+    if (!s.games.idiom_turn_sec) s.games.idiom_turn_sec = 30;
+    if (!s.llm || typeof s.llm !== 'object') s.llm = {};
+    const llmDef = { enabled: false, base_url: 'https://api.deepseek.com/v1', api_key: '', model: 'deepseek-chat', timeout_sec: 25, temperature: 0.75, asr_url: 'https://api.deepseek.com/v1/tools/asr', asr_model: '', asr_key: '' };
+    Object.keys(llmDef).forEach((k) => { if (s.llm[k] === undefined) s.llm[k] = llmDef[k]; });
+    if (!Array.isArray(s.lyric_turn_songs)) s.lyric_turn_songs = [];
     if (typeof s.event_title !== 'string') s.event_title = '';
     if (typeof s.event_subtitle !== 'string') s.event_subtitle = '';
     if (typeof s.admin_pin !== 'string') s.admin_pin = '';
@@ -330,29 +339,67 @@
     return parts.length >= 2;
   }
 
+  function isValidAssetSrc(src) {
+    const s = String(src || '').trim();
+    if (!s || isSafeMediaPath(s)) return true;
+    if (s.startsWith('https://') || /^http:\/\/(127\.0\.0\.1|localhost):/i.test(s)) return true;
+    return s.startsWith('data:image/') && s.length <= 4000000;
+  }
   function validateProgramsLocal(programs) {
     const errors = [];
     if (!Array.isArray(programs)) return ['节目单数据格式不正确'];
     const ids = new Set();
+    const LAYOUTS = (window.DeckRenderer && window.DeckRenderer.LAYOUTS) || ['cover','title-body','split','three-cards','quote','media-left','full-media','grid','opera','timeline','closing','blank'];
+    const TRANS = ['fade', 'slide', 'zoom', 'curtain', 'none'];
+    const THEMES = (window.DeckRenderer && window.DeckRenderer.THEMES_LIST) || ['cinnabar','ink','gold','jade','indigo','paper','opera'];
+    const KINDS = ['text', 'image', 'video', 'audio', 'shape', 'badge', 'quote'];
     programs.forEach((p, idx) => {
-      const label = `第 ${idx + 1} 个节目`;
+      const label = `第 ${idx + 1} 个放映项目`;
       if (!p || typeof p !== 'object') { errors.push(`${label}数据格式不正确`); return; }
       const id = String(p.id || '').trim();
       if (!id) errors.push(`${label}：节目 id 不能为空`);
       else if (ids.has(id)) errors.push(`${label}：节目 id 重复（${id}）`);
       else ids.add(id);
-      if (!String(p.title || '').trim()) errors.push(`${label}：节目标题不能为空`);
+      if (!String(p.title || '').trim()) errors.push(`${label}：项目标题不能为空`);
       const mtype = String(p.media_type || 'none').trim();
       if (!MEDIA_TYPES.includes(mtype)) errors.push(`${label}：媒体类型只能是 video / audio / none`);
       const mediaPath = String(p.media_path || '').trim();
       if (mtype === 'video' || mtype === 'audio') {
-        if (!mediaPath) errors.push(`${label}：请导入或填写媒体文件路径`);
-        else if (!isSafeMediaPath(mediaPath)) errors.push(`${label}：媒体路径必须是相对部署根目录的 media/... 路径，禁止绝对路径或 ..`);
+        if (!mediaPath) errors.push(`${label}：请导入或填写顶层媒体文件路径（纯 PPT 项目请选择「幻灯片放映片」类型）`);
+        else if (!isSafeMediaPath(mediaPath)) errors.push(`${label}：媒体路径必须是 media/... 相对路径`);
       } else if (mediaPath && !isSafeMediaPath(mediaPath)) {
         errors.push(`${label}：媒体路径必须是 media/... 相对路径`);
       }
       const cover = String(p.cover_path || '').trim();
       if (cover && !isSafeMediaPath(cover)) errors.push(`${label}：封面路径必须是 media/... 相对路径`);
+      const slides = Array.isArray(p.slides) ? p.slides : [];
+      if (slides.length > 200) errors.push(`${label}：页数不能超过 200`);
+      slides.forEach((sl, sidx) => {
+        const sp = `${p.title || label} 第 ${sidx + 1} 页`;
+        if (sl.layout && !LAYOUTS.includes(sl.layout)) errors.push(`${sp}：版式不支持`);
+        if (sl.transition && !TRANS.includes(sl.transition)) errors.push(`${sp}：转场方式不支持`);
+        if (sl.theme && !THEMES.includes(sl.theme)) errors.push(`${sp}：主题不支持`);
+        if (Number(sl.duration_sec || 0) > 3600) errors.push(`${sp}：自动换页时长不能超过 3600 秒`);
+        if (!isValidAssetSrc(sl.bg_image)) errors.push(`${sp}：背景图路径不安全`);
+        const els = Array.isArray(sl.elements) ? sl.elements : [];
+        if (els.length > 100) errors.push(`${sp}：单页元素不能超过 100 个`);
+        els.forEach((el, eidx) => {
+          const ep = `${sp} 第 ${eidx + 1} 个元素`;
+          if (!KINDS.includes(el.kind)) errors.push(`${ep}：元素类型不支持`);
+          ['x', 'y', 'w', 'h'].forEach((k) => {
+            const v = Number(el[k]);
+            const ok = k === 'w' || k === 'h' ? (v > 0 && v <= 200) : (v >= -60 && v <= 160);
+            if (!Number.isFinite(v) || !ok) errors.push(`${ep}：${k} 超出范围`);
+          });
+          const fs = Number(el.font_size);
+          if (!Number.isFinite(fs) || fs < 8 || fs > 300) errors.push(`${ep}：字号须在 8 到 300 之间`);
+          if (['image', 'video', 'audio'].includes(el.kind) && !String(el.src || '').trim()) {
+            errors.push(`${ep}：${el.kind} 元素缺少素材，请选中后导入或删除该占位框`);
+          } else if (!isValidAssetSrc(el.src)) {
+            errors.push(`${ep}：素材路径不安全`);
+          }
+        });
+      });
     });
     return errors;
   }
@@ -407,6 +454,37 @@
     if (Number.isInteger(g.bomb_pass_min_sec) && Number.isInteger(g.bomb_pass_max_sec) && g.bomb_pass_min_sec >= g.bomb_pass_max_sec) errors.push('击鼓传福最长时间必须大于最短时间');
     if (Number.isInteger(g.charades_round_sec) && g.charades_round_sec <= 0) errors.push('你比我猜回合时长必须大于 0');
     if (Number.isInteger(g.draw_guess_round_sec) && g.draw_guess_round_sec <= 0) errors.push('画笔接力回合时长必须大于 0');
+    if (Number(g.idiom_turn_sec) <= 0) errors.push('飞花令单回合时长必须大于 0');
+    const llm = s.llm || {};
+    const lurl = String(llm.base_url || '').trim();
+    const llocal = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(lurl);
+    if (lurl && !lurl.startsWith('http://') && !lurl.startsWith('https://')) errors.push('LLM Base URL 必须以 http:// 或 https:// 开头');
+    if (lurl && lurl.startsWith('http://') && !llocal && llm.enabled) errors.push('远端 LLM 接口请使用 https://（仅本机 127.0.0.1 / localhost 允许 http://）');
+    if (llm.enabled) {
+      if (!lurl) errors.push('启用 LLM 时 Base URL 不能为空');
+      if (!llm.api_key || !String(llm.api_key).trim()) errors.push('启用远端 LLM 时 API Key 不能为空（本地免密模型可填任意占位字符）');
+      if (!llm.model || !String(llm.model).trim()) errors.push('启用 LLM 时模型名称不能为空');
+      const aurl = String(llm.asr_url || '').trim();
+      const alocal = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(aurl);
+      if (!aurl.startsWith('https://') && !alocal) errors.push('ASR 语音识别接口地址必须使用 https://（本机地址除外）');
+      if ((!llm.asr_key || !String(llm.asr_key).trim()) && (!llm.api_key || !String(llm.api_key).trim())) errors.push('请填写 ASR 密钥（或填写上方 LLM API Key 供其复用）');
+    }
+    const tsec = Number(llm.timeout_sec);
+    if (!Number.isFinite(tsec) || tsec < 5 || tsec > 120) errors.push('LLM 超时时间须在 5 到 120 秒之间');
+    const temp = Number(llm.temperature);
+    (Array.isArray(s.lyric_turn_songs) ? s.lyric_turn_songs : []).forEach((sg, idx) => {
+      if (!String(sg.title || '').trim()) errors.push(`歌词转身第 ${idx + 1} 首歌曲名称不能为空`);
+      const au = String(sg.audio_path || '').trim();
+      if (au && !(Admin.isSafeMediaPath ? Admin.isSafeMediaPath(au) : isSafeMediaPath(au)) && !au.startsWith('https://') && !au.startsWith('blob:') && !au.startsWith('data:audio/')) {
+        errors.push(`歌曲《${sg.title}》的音频路径必须是 media/... 相对路径或 https:// 链接`);
+      }
+      (Array.isArray(sg.triggers) ? sg.triggers : []).forEach((tr, ti) => {
+        if (!String(tr.word || '').trim()) errors.push(`歌曲《${sg.title}》第 ${ti + 1} 个触发字眼不能为空`);
+        const ts = Number(tr.time_sec);
+        if (!Number.isFinite(ts) || ts < -1 || ts > 86400) errors.push(`歌曲《${sg.title}》触发时间点须为 -1（不定时）或 0~86400 秒`);
+      });
+    });
+    if (!Number.isFinite(temp) || temp < 0 || temp > 2) errors.push('LLM 温度须在 0 到 2 之间');
     return errors;
   }
 
@@ -565,7 +643,7 @@
   function resolveMediaUrl(relativePath) {
     const raw = String(relativePath || '').trim();
     if (!raw) return '';
-    if (/^https?:\/\//i.test(raw)) return raw;
+    if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
     const base = state.mediaBase || '../';
     const encoded = raw.split('/').filter(Boolean).map((seg) => encodeURIComponent(seg)).join('/');
     return base.endsWith('/') ? `${base}${encoded}` : `${base}/${encoded}`;
@@ -740,16 +818,23 @@
     const missing = Array.isArray(report.missing_media) ? report.missing_media : [];
     const warnings = Array.isArray(report.warnings) ? report.warnings : [];
     const copied = Array.isArray(report.copied_media) ? report.copied_media : [];
+    const winExe = report.windows_exe_bundled !== undefined ? !!report.windows_exe_bundled : !!report.exe_bundled;
+    const wv2 = !!report.webview2_installer_bundled;
     const body = `
       <div class="card" style="margin-bottom:10px;">
-        <div class="card-title">部署包已生成</div>
+        <div class="card-title">${winExe ? 'Windows 大屏部署包已生成' : '部署包已生成（缺 Windows 主程序）'}</div>
         <div class="mono" style="font-size:12px;word-break:break-all;color:var(--ink-soft);">${esc(report.bundle_dir || '')}</div>
         <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin:12px 0 0;">
           <div class="stat-card"><div class="stat-label">配置文件</div><div class="stat-value" style="font-size:20px;">${Number(report.config_files) || 0}</div></div>
-          <div class="stat-card"><div class="stat-label">已复制媒体</div><div class="stat-value" style="font-size:20px;">${copied.length}</div></div>
-          <div class="stat-card"><div class="stat-label">主程序</div><div class="stat-value" style="font-size:16px;color:${report.exe_bundled ? 'var(--ok)' : 'var(--warn)'};">${report.exe_bundled ? '已一并打包' : '未找到，请手动放置'}</div></div>
+          <div class="stat-card"><div class="stat-label">媒体文件（含音乐）</div><div class="stat-value" style="font-size:20px;">${copied.length}</div></div>
+          <div class="stat-card"><div class="stat-label">Windows .exe</div><div class="stat-value" style="font-size:16px;color:${winExe ? 'var(--ok)' : 'var(--error)'};">${winExe ? '已打包（真 Windows 版）' : '未找到，暂不能在 Windows 启动'}</div></div>
         </div>
+        <div class="hint" style="margin-top:10px;">WebView2 离线安装器：${wv2 ? '已一并打包，老电脑缺运行库可自动安装' : '未附带（Windows 10/11 新版一般已自带 WebView2）'} · 导出不会删除目标文件夹原有数据，覆盖配置前自动备份。</div>
       </div>
+      ${!winExe ? `<div class="card" style="border-color:var(--crimson-line);background:var(--error-soft);color:var(--error);font-size:13px;line-height:1.7;">
+        <b>注意：这次包里还没有 Windows 可执行程序（newyear-party-hall.exe），拿去 Windows 大屏仍无法启动。</b><br/>
+        请先把 Windows 构建产物放到 target/windows-runtime/newyear-party-hall.exe（或在 Windows 上直接导出），再重新导出。
+      </div>` : ''}
       ${missing.length ? `<div class="card" style="border-color:var(--crimson-line);background:var(--error-soft);">
         <div class="card-title" style="color:var(--error);">缺失媒体提醒（${missing.length}）</div>
         <ul style="margin:0;padding-left:18px;color:var(--error);font-size:13px;line-height:1.8;">${missing.map((m) => `<li>${esc(m.title || m.program_id)} · ${esc(m.kind)}：${esc(m.path)}</li>`).join('')}</ul>
@@ -769,7 +854,7 @@
         wrap.querySelector('[data-close-result]')?.addEventListener('click', close);
       },
     });
-    showToast('success', 'U 盘部署包已导出');
+    showToast(winExe ? 'success' : 'warn', winExe ? '已导出含 Windows 主程序的 U 盘部署包' : '已导出配置媒体，但缺少 Windows .exe，请查看弹窗提示', 5200);
   }
 
   async function exportBundleFlow() {

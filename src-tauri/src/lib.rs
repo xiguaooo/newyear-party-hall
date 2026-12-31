@@ -18,8 +18,10 @@ type Lock<'a> = State<'a, ConfigLock>;
 fn load_config(lock: Lock<'_>) -> Result<AppConfigPayload, String> {
     lock.run(|dir| match load_config_in_dir(dir) {
         Ok(mut payload) => {
-            // Never expose the admin PIN to the big-screen kiosk frontend.
+            // Never expose the admin PIN or LLM API key to the kiosk frontend JS.
             payload.settings.admin_pin.clear();
+            payload.settings.llm.api_key.clear();
+            payload.settings.llm.asr_key.clear();
             Ok(payload)
         }
         Err(err) => {
@@ -48,6 +50,8 @@ fn config_signature(lock: Lock<'_>) -> Result<String, String> {
 fn set_config_dir(path: String, lock: Lock<'_>) -> Result<AppConfigPayload, String> {
     let mut payload = lock.set_dir(&path)?;
     payload.settings.admin_pin.clear();
+    payload.settings.llm.api_key.clear();
+    payload.settings.llm.asr_key.clear();
     Ok(payload)
 }
 
@@ -175,19 +179,70 @@ fn open_config_dir(lock: Lock<'_>) -> Result<String, String> {
     })
 }
 
+static FULLSCREEN_LAST_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+fn fullscreen_cooldown_passed() -> bool {
+    use std::sync::atomic::Ordering;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let last = FULLSCREEN_LAST_MS.load(Ordering::Relaxed);
+    if last > 0 && now.saturating_sub(last) < 650 {
+        return false;
+    }
+    FULLSCREEN_LAST_MS.store(now, Ordering::Relaxed);
+    true
+}
+
+
+#[tauri::command]
+async fn asr_transcribe(
+    audio_base64: String,
+    mime_type: Option<String>,
+    lock: State<'_, ConfigLock>,
+) -> Result<party_core::llm::AsrTranscribeResponse, String> {
+    let dir = lock.current_dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        party_core::llm::asr_transcribe(&dir, &audio_base64, mime_type.as_deref())
+    })
+    .await
+    .map_err(|e| format!("ASR 后台任务异常：{e}"))?
+}
+
 #[tauri::command]
 fn toggle_fullscreen(window: tauri::WebviewWindow) -> Result<bool, String> {
-    let current = window
-        .is_fullscreen()
-        .map_err(|e| format!("查询全屏状态失败: {e}"))?;
+    let current = window.is_fullscreen().map_err(|e| format!("查询全屏状态失败: {e}"))?;
+    if !fullscreen_cooldown_passed() {
+        return Ok(current);
+    }
     let next = !current;
-    window
-        .set_fullscreen(next)
-        .map_err(|e| format!("切换全屏失败: {e}"))?;
-    window
-        .set_decorations(!next)
-        .map_err(|e| format!("切换边框失败: {e}"))?;
+    // 窗口创建时即 decorations=false；macOS 全屏过渡期间调用 set_decorations 会触发 AppKit 崩溃。
+    window.set_fullscreen(next).map_err(|e| format!("切换全屏失败: {e}"))?;
     Ok(next)
+}
+
+#[tauri::command]
+fn set_window_fullscreen(fullscreen: bool, window: tauri::WebviewWindow) -> Result<bool, String> {
+    let current = window.is_fullscreen().map_err(|e| format!("查询全屏状态失败: {e}"))?;
+    if current == fullscreen {
+        return Ok(fullscreen);
+    }
+    window.set_fullscreen(fullscreen).map_err(|e| format!("设置全屏失败: {e}"))?;
+    Ok(fullscreen)
+}
+
+#[tauri::command]
+async fn llm_chat(
+    system_prompt: Option<String>,
+    prompt: String,
+    json_mode: Option<bool>,
+    lock: State<'_, ConfigLock>,
+) -> Result<party_core::llm::LlmChatResponse, String> {
+    let dir = lock.current_dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        party_core::llm::llm_complete(&dir, system_prompt.as_deref(), &prompt, json_mode.unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("LLM 任务异常：{e}"))?
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -216,8 +271,6 @@ pub fn run() {
         .manage(media)
         .setup(|app| {
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_decorations(false);
-                let _ = window.set_fullscreen(true);
                 let _ = window.set_focus();
             }
             Ok(())
@@ -236,7 +289,10 @@ pub fn run() {
             pick_random_member,
             reset_history,
             open_config_dir,
-            toggle_fullscreen
+            toggle_fullscreen,
+            set_window_fullscreen,
+            llm_chat,
+            asr_transcribe
         ])
         .run(tauri::generate_context!())
         .expect("启动元旦晚会互动游戏大厅失败");

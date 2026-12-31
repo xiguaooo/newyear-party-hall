@@ -33,8 +33,10 @@ jobs:
           ps1 = Path("scripts/start-hall.ps1").read_bytes()
           assert ps1.startswith(b"\xef\xbb\xbf"), "start-hall.ps1 must have UTF-8 BOM for PowerShell 5.1"
           assert b"\n" not in ps1.replace(b"\r\n", b""), "start-hall.ps1 must use CRLF"
+          assert b"\r\r\n" not in ps1, "start-hall.ps1 must not contain CRCRLF"
           bat = Path("scripts/启动晚会大屏.bat").read_bytes()
           assert b"\n" not in bat.replace(b"\r\n", b""), "启动晚会大屏.bat must use CRLF"
+          assert b"\r\r\n" not in bat, "启动晚会大屏.bat must not contain CRCRLF"
           '
 
       - name: Verify JS syntax
@@ -50,35 +52,18 @@ jobs:
       - name: Build two standalone executables (no heavy installers)
         run: cargo build --release --workspace --locked --bins
 
-      - name: Stage executables with WebView2 offline installer
+      - name: Stage Windows runtime bundle (two exes only, no WebView2 installer)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target/release/newyear-party-hall.exe dist/
           Copy-Item target/release/party-config-tool.exe dist/
-          # 微软官方 WebView2 Evergreen Standalone Installer (x64)，供老机器离线安装
-          $url = "https://go.microsoft.com/fwlink/?linkid=2124701"
-          $installer = "dist/MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer
-          $size = (Get-Item $installer).Length
-          if ($size -lt 50MB) { throw "WebView2 installer suspiciously small: $size bytes" }
-          $sig = Get-AuthenticodeSignature $installer
-          if ($sig.Status -ne "Valid") { throw "WebView2 installer signature invalid: $($sig.Status)" }
-          Write-Host "WebView2 installer OK: $size bytes, signer $($sig.SignerCertificate.Subject)"
-          @"
-          元旦联欢会大屏 · 使用说明（简版）
-          =================================
+          Copy-Item scripts/启动晚会大屏.bat dist/
+          Copy-Item scripts/start-hall.ps1 dist/
+          Copy-Item scripts/启动Windows配置端.bat dist/
+          Copy-Item scripts/使用说明.txt dist/
 
-          文件说明
-          - newyear-party-hall.exe：晚会大屏主程序
-          - party-config-tool.exe：老师配置端
-          - MicrosoftEdgeWebView2RuntimeInstallerX64.exe：微软官方 WebView2 离线安装器
-
-          老机器白屏怎么办
-          如果双击主程序后白屏或打不开，多半是这台 Windows 没有 WebView2 Runtime。
-          先运行 MicrosoftEdgeWebView2RuntimeInstallerX64.exe 安装（全程离线，不需要联网），
-          装完再重新双击主程序即可。已装过 WebView2 的机器不用重复安装。
-          "@ | Set-Content -Path dist/使用说明.txt -Encoding utf8
+          Compress-Archive -Path dist\* -DestinationPath dist/NewYearParty_2027_Windows_Runtime.zip -Force
 
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4

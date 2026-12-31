@@ -73,7 +73,7 @@
           </button>
           <button class="nav-item" type="button" data-page="programs">
             <span class="nav-dot" data-dot="programs"></span>
-            <span class="nav-label">节目单</span>
+            <span class="nav-label">放映片与节目</span>
             <span class="nav-dirty" data-dirty-for="programs" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="prizes">
@@ -90,6 +90,11 @@
             <span class="nav-dot" data-dot="words"></span>
             <span class="nav-label">题库与词库</span>
             <span class="nav-dirty" data-dirty-for="words" hidden>未保存</span>
+          </button>
+          <button class="nav-item" type="button" data-page="lyric-turn">
+            <span class="nav-dot" data-dot="lyric-turn"></span>
+            <span class="nav-label">歌词转身曲库</span>
+            <span class="nav-dirty" data-dirty-for="lyric-turn" hidden>未保存</span>
           </button>
           <button class="nav-item" type="button" data-page="roster">
             <span class="nav-dot" data-dot="roster"></span>
@@ -135,6 +140,9 @@
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
   <script src="offline-backend.js"></script>
+  <script src="opera-data.js"></script>
+  <script src="deck-renderer.js"></script>
+  <script src="llm-helper.js"></script>
   <script src="admin.js"></script>
   <script src="admin-overview.js"></script>
   <script src="admin-programs.js"></script>
@@ -144,5 +152,6 @@
   <script src="admin-roster.js"></script>
   <script src="admin-records.js"></script>
   <script src="admin-settings.js"></script>
+  <script src="admin-lyric-turn.js"></script>
 </body>
 </html>

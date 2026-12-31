@@ -6,6 +6,10 @@
   <title>2027 元旦联欢会 · 国潮晚会大屏</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%237e1717' stroke='%23d9a63c' stroke-width='4'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='36' font-weight='900' fill='%23fae09b'%3E%E7%A6%8F%3C/text%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="upgrade.css" />
+  <link rel="stylesheet" href="game-draw-reaction.css" />
+  <link rel="stylesheet" href="game-quiz-banks.css" />
+  <link rel="stylesheet" href="game-emoji-live.css" />
 </head>
 <body>
   <div class="theater-bg" aria-hidden="true">
@@ -90,58 +94,78 @@
       <header class="lobby-header">
         <div class="lobby-eyebrow">2027 · 新年游园会</div>
         <h1 class="lobby-title" id="lobby-title">2027 元旦联欢会</h1>
-        <p class="lobby-subtitle" id="lobby-subtitle">八大精选互动玩法 · 七合一喜庆抽奖 · 离线大屏即开即玩</p>
+        <p class="lobby-subtitle" id="lobby-subtitle">10 款精选互动游戏 · 内置八上全科题库与 AI 现场出题 · 语音飞花令 · 音乐现场秀</p>
         <div class="lobby-rule" aria-hidden="true"><span></span><b>福</b><span></span></div>
       </header>
 
+      <div class="lobby-filters" id="lobby-filters" role="group" aria-label="游戏分类筛选">
+        <button class="lobby-filter-chip active" data-filter="全部" type="button">全部 10 款</button>
+        <button class="lobby-filter-chip" data-filter="暖场" type="button">暖场传递</button>
+        <button class="lobby-filter-chip" data-filter="默契" type="button">默契脑洞</button>
+        <button class="lobby-filter-chip" data-filter="知识" type="button">国风与学科</button>
+        <button class="lobby-filter-chip" data-filter="反应" type="button">手速反应</button>
+        <button class="lobby-filter-chip" data-filter="现场" type="button">音乐现场</button>
+      </div>
       <div class="lobby-grid" role="list">
-        <button class="game-card" data-route="number-bomb" style="--card-accent:#ff5a4f" type="button">
+        <button class="game-card" data-route="number-bomb" data-cat="暖场" style="--card-accent:#ff5a4f" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">雷</text></svg><span class="card-tag">破冰暖场</span></div>
           <h2 class="card-title">幸运数字雷</h2>
           <p class="card-desc">区间越猜越窄，引信越跳越快，踩中幸运数字就送大家一个新年祝福。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="draw-guess" style="--card-accent:#ff7a45" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">画</text></svg><span class="card-tag">全场笑点</span></div>
+        <button class="game-card" data-route="draw-guess" data-cat="默契" style="--card-accent:#ff7a45" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">画</text></svg><span class="card-tag">不透明遮挡</span></div>
           <h2 class="card-title">画笔接力赛</h2>
-          <p class="card-desc">默认经典单画板「你画我猜」，也可选三段盲画接力与 2× / 4× / 8× 回放创作。</p>
+          <p class="card-desc">三段盲画全面改为实色大幕遮挡，仅留 10% 接缝；故事盲画接力与倍速回放更好笑。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="bomb-pass" style="--card-accent:#ffb347" type="button">
+        <button class="game-card" data-route="bomb-pass" data-cat="暖场" style="--card-accent:#ffb347" type="button">
           <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">鼓</text></svg><span class="card-tag">全班传递</span></div>
           <h2 class="card-title">击鼓传福</h2>
           <p class="card-desc">鼓点藏着随机时长，不显示倒计时，鼓停时福袋在谁手里，谁就是今天的幸运星。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="quiz-show" style="--card-accent:#67b7ff" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">答</text></svg><span class="card-tag">四队闯关</span></div>
+        <button class="game-card" data-route="quiz-show" data-cat="知识" style="--card-accent:#67b7ff" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">答</text></svg><span class="card-tag">八上全科 · AI</span></div>
           <h2 class="card-title">元旦趣味闯关</h2>
-          <p class="card-desc">分类抽题、翻牌看答案，四支队伍实时记分，看看今天的知识锦鲤是哪一队。</p>
+          <p class="card-desc">版本一内置题库（含八上全科），版本二 DeepSeek 现场出题；灵活记分板支持调队数、步长与撤销。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="emoji-guess" style="--card-accent:#c58bff" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">猜</text></svg><span class="card-tag">脑洞大开</span></div>
+        <button class="game-card" data-route="emoji-guess" data-cat="默契" style="--card-accent:#c58bff" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">猜</text></svg><span class="card-tag">猜梗 + 你比我猜</span></div>
           <h2 class="card-title">猜梗大挑战</h2>
-          <p class="card-desc">几个 Emoji 藏着一个成语或祝福，提示可以一级一级看，答案要等全场猜完再揭晓。</p>
+          <p class="card-desc">Emoji 题库大扩充并支持 AI 出题，内嵌「你比我猜」与主持人防窥隐藏小灶。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="charades-buzzer" style="--card-accent:#5fe0a0" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">抢</text></svg><span class="card-tag">随时补位</span></div>
-          <h2 class="card-title">你比我猜 &amp; 抢答</h2>
-          <p class="card-desc">超大字比划词牌，加上 2 队 / 4 队触控抢答器，谁先拍到谁先答，毫秒级公平锁定。</p>
+        <button class="game-card" data-route="idiom-chain" data-cat="知识" style="--card-accent:#f2c96b" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">令</text></svg><span class="card-tag">语音 AI 接龙</span></div>
+          <h2 class="card-title">成语飞花令</h2>
+          <p class="card-desc">支持 ASR 语音说成语 + DeepSeek 在线裁判判定接龙，也有离线锦囊与灯笼词墙。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="would-you-rather" style="--card-accent:#ff6b7a" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">选</text></svg><span class="card-tag">默契考验</span></div>
-          <h2 class="card-title">默契二选一</h2>
-          <p class="card-desc">A 派朱红、B 派琥珀金，现场举手投票，比例条和百分比实时跳动，看看大家的默契值。</p>
+        <button class="game-card" data-route="reaction-duel" data-cat="反应" style="--card-accent:#ff7b6b" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">决</text></svg><span class="card-tag">双关融合对决</span></div>
+          <h2 class="card-title">极限反应对抗</h2>
+          <p class="card-desc">色彩反选与舒尔特方格合并为双关接力；黑白棋盘高对比，三局两胜 / 五局三胜写得明明白白。</p>
           <span class="card-enter">点击开局 →</span>
         </button>
-        <button class="game-card" data-route="blessing-wall" style="--card-accent:#ffd166" type="button">
-          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">愿</text></svg><span class="card-tag">温暖收尾</span></div>
-          <h2 class="card-title">新年祈愿签</h2>
-          <p class="card-desc">摇一支 2027 好运签，再把全班的祝福挂上灯笼墙，让每一句心愿都被温柔看见。</p>
+        <button class="game-card" data-route="lantern-riddle" data-cat="知识" style="--card-accent:#ffb84d" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="34" height="34" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><text x="24" y="31" text-anchor="middle" font-size="21" font-weight="900" fill="currentColor">谜</text></svg><span class="card-tag">灯谜大扩充</span></div>
+          <h2 class="card-title">灯谜夺彩</h2>
+          <p class="card-desc">百余道传统与趣味灯谜打底，还能让 AI 按主题现场出灯谜，开满一墙红灯笼。</p>
           <span class="card-enter">点击开局 →</span>
+        </button>
+        <button class="game-card" data-route="bayouzi" data-cat="现场" style="--card-accent:#a3d65c" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="25" r="17" fill="none" stroke="currentColor" stroke-width="3"/><path d="M24 8 C28 4 35 5 37 10 C32 13 27 12 24 8 Z" fill="currentColor"/><text x="24" y="31" text-anchor="middle" font-size="19" font-weight="900" fill="currentColor">柚</text></svg><span class="card-tag">纯音乐动画秀</span></div>
+          <h2 class="card-title">扒柚子</h2>
+          <p class="card-desc">不做复杂流程！点一下就放音乐、跳柚子舞、喷彩纸，现场想怎么玩就怎么玩。</p>
+          <span class="card-enter">点我开始 ▶</span>
+        </button>
+        <button class="game-card" data-route="lyric-turn" data-cat="现场" style="--card-accent:#ffb84d" type="button">
+          <div class="card-top"><svg class="card-icon" viewBox="0 0 48 48" aria-hidden="true"><path d="M10 30 A14 14 0 0 1 38 30 L40 36 H8 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="24" cy="12" r="3" fill="currentColor"/><path d="M17 41 H31" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span class="card-tag">音乐卡点舞台</span></div>
+          <h2 class="card-title">听词转身</h2>
+          <p class="card-desc">选歌点开始就放音乐、亮舞台动画；唱到关键字眼弹出大字转身提示，干净不啰嗦。</p>
+          <span class="card-enter">点我开始 ▶</span>
         </button>
       </div>
     </section>
@@ -173,6 +197,7 @@
         <button id="btn-host-open-dir" class="btn-outline" type="button">打开配置目录</button>
         <button id="btn-host-open-logs" class="btn-outline" type="button">打开日志目录</button>
         <button id="btn-host-goto-games" class="btn-outline" type="button">进入互动游戏</button>
+        <button id="btn-host-ambient-fx" class="btn-outline" type="button">氛围烟花：关（极致稳帧）</button>
         <button id="btn-host-goto-lottery" class="btn-outline" type="button">进入幸运抽奖</button>
       </div>
       <div class="host-danger-zone">
@@ -197,15 +222,23 @@
   <script src="offline-backend.js" defer></script>
   <script src="audio.js" defer></script>
   <script src="fx.js" defer></script>
+  <script src="opera-data.js" defer></script>
+  <script src="deck-renderer.js" defer></script>
+  <script src="llm-helper.js" defer></script>
+  <script src="builtin-grade8-bank.js" defer></script>
+  <script src="lantern-extra-bank.js" defer></script>
   <script src="programs.js" defer></script>
   <script src="games/number-bomb.js" defer></script>
   <script src="games/draw-guess.js" defer></script>
   <script src="games/bomb-pass.js" defer></script>
   <script src="games/quiz-show.js" defer></script>
   <script src="games/emoji-guess.js" defer></script>
-  <script src="games/charades-buzzer.js" defer></script>
-  <script src="games/would-you-rather.js" defer></script>
-  <script src="games/blessing-wall.js" defer></script>
+  <script src="games/idiom-chain.js" defer></script>
+  <script src="games/reaction-duel.js" defer></script>
+  <script src="games/lantern-riddle.js" defer></script>
+  <script src="games/bayouzi.js" defer></script>
+  <script src="games/lyric-turn.js" defer></script>
+  <script src="game-intros.js" defer></script>
   <script src="lottery.js" defer></script>
   <script src="app.js" defer></script>
 </body>

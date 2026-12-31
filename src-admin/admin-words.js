@@ -4,9 +4,19 @@
   const Admin = window.Admin;
   if (!Admin) return;
 
+  const HIDDEN_LEGACY_WORD_TABS = new Set(['would_you_rather', 'blessings_presets']);
+
+  function visibleWordTabs() {
+    return Admin.WORD_TABS.filter((t) => !HIDDEN_LEGACY_WORD_TABS.has(t.key));
+  }
+
   function currentMeta() {
+    const tabs = visibleWordTabs();
     const key = Admin.state.ui.wordsTab;
-    return Admin.WORD_META[key] || Admin.WORD_META.draw_guess;
+    const found = tabs.find((t) => t.key === key);
+    if (found) return found;
+    Admin.state.ui.wordsTab = tabs[0] ? tabs[0].key : 'draw_guess';
+    return tabs[0] || Admin.WORD_META.draw_guess;
   }
 
   function itemText(meta, item) {
@@ -141,7 +151,7 @@
         return itemText(meta, item).toLowerCase().includes(search.trim().toLowerCase());
       });
 
-      const tabsHtml = Admin.WORD_TABS.map((t) => {
+      const tabsHtml = visibleWordTabs().map((t) => {
         const count = Array.isArray(draft[t.key]) ? draft[t.key].length : 0;
         return `<button class="tab-btn ${t.key === meta.key ? 'is-active' : ''}" type="button" data-word-tab="${t.key}">${Admin.esc(t.label)} (${count})</button>`;
       }).join('');

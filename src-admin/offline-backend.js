@@ -70,6 +70,20 @@
           parsed.revision = parsed.revision || newRevision();
           if (!Array.isArray(parsed.programs)) parsed.programs = [];
           cache = parsed;
+          try {
+            const defs = await loadDefaults();
+            if (!cache.settings.llm) cache.settings.llm = clone(defs.settings.llm);
+            else {
+              Object.keys(defs.settings.llm || {}).forEach((k) => {
+                if (cache.settings.llm[k] === undefined) cache.settings.llm[k] = defs.settings.llm[k];
+              });
+            }
+            if (cache.settings.games && cache.settings.games.idiom_turn_sec === undefined) {
+              cache.settings.games.idiom_turn_sec = defs.settings.games.idiom_turn_sec || 30;
+            }
+            if (!Array.isArray(cache.words.idiom_chain)) cache.words.idiom_chain = clone(defs.words.idiom_chain || []);
+            if (!Array.isArray(cache.settings.lyric_turn_songs)) cache.settings.lyric_turn_songs = clone(defs.settings.lyric_turn_songs || []);
+          } catch (_err) {}
           return cache;
         }
       } catch (_err) {
@@ -161,6 +175,23 @@
     if (Number(g.bomb_pass_min_sec) >= Number(g.bomb_pass_max_sec)) add("error", "settings", "settings.json", "games.bomb_pass_max_sec", "击鼓传福最长时间必须大于最短时间");
     if (Number(g.charades_round_sec) <= 0) add("error", "settings", "settings.json", "games.charades_round_sec", "你比我猜回合时长必须大于 0");
     if (Number(g.draw_guess_round_sec) <= 0) add("error", "settings", "settings.json", "games.draw_guess_round_sec", "画笔接力时长必须大于 0");
+    if (g.idiom_turn_sec !== undefined && Number(g.idiom_turn_sec) <= 0) add("error", "settings", "settings.json", "games.idiom_turn_sec", "飞花令回合计时必须大于 0");
+    const llm = s.llm || {};
+    if (llm.enabled) {
+      const url = String(llm.base_url || "");
+      const localHttp = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(url);
+      if (!url.startsWith("http://") && !url.startsWith("https://")) add("error", "settings", "settings.json", "llm.base_url", "LLM Base URL 必须以 http:// 或 https:// 开头");
+      if (!String(llm.api_key || "").trim() && !localHttp) add("error", "settings", "settings.json", "llm.api_key", "启用 LLM 时 API Key 不能为空（本地免密模型除外）");
+      if (!String(llm.model || "").trim()) add("error", "settings", "settings.json", "llm.model", "启用 LLM 时模型名称不能为空");
+      const aurl = String(llm.asr_url || "");
+      if (!aurl.startsWith("http://") && !aurl.startsWith("https://")) add("error", "settings", "settings.json", "llm.asr_url", "ASR 语音识别接口地址必须以 http:// 或 https:// 开头");
+
+      if (!String(llm.asr_key || "").trim() && !String(llm.api_key || "").trim()) add("error", "settings", "settings.json", "llm.asr_key", "请填写 ASR 密钥（或填写上方 API Key 供其复用）");
+    }
+    const timeoutSec = Number(llm.timeout_sec ?? 25);
+    if (llm.timeout_sec !== undefined && (timeoutSec < 5 || timeoutSec > 120)) add("error", "settings", "settings.json", "llm.timeout_sec", "LLM 超时时间须在 5 到 120 秒之间");
+    const temp = Number(llm.temperature ?? 0.75);
+    if (llm.temperature !== undefined && (temp < 0 || temp > 2)) add("error", "settings", "settings.json", "llm.temperature", "LLM 温度须在 0 到 2 之间");
 
     const prizes = Array.isArray(st.prizes) ? st.prizes : [];
     if (!prizes.length) add("warning", "prizes", "prizes.json", "prizes", "奖品池为空，抽奖暂时无法进行");
@@ -188,6 +219,7 @@
       ["bomb_pass", 10],
       ["charades", 12],
       ["blessings_presets", 20],
+      ["idiom_chain", 24],
     ];
     plain.forEach(([field, min]) => {
       const arr = Array.isArray(w[field]) ? w[field] : [];
@@ -262,6 +294,39 @@
       }
       const coverPath = String(p.cover_path || "").trim();
       if (coverPath && !isSafeMediaPath(coverPath)) add("error", "programs", "programs.json", `${prefix}.cover_path`, `第 ${idx + 1} 个节目的封面路径必须是 media/... 相对路径`);
+      const slides = Array.isArray(p.slides) ? p.slides : [];
+      if (slides.length > 200) add("error", "programs", "programs.json", `${prefix}.slides`, "单个放映项目的页数不能超过 200");
+      const validAsset = (src) => {
+        const v = String(src || "").trim();
+        return !v || isSafeMediaPath(v) || v.startsWith("https://") || /^http:\/\/(127\.0\.0\.1|localhost):/i.test(v) || (v.startsWith("data:image/") && v.length <= 4000000);
+      };
+      const LAYOUTS = ["cover","title-body","split","three-cards","quote","media-left","full-media","grid","opera","timeline","closing","blank"];
+      const TRANS = ["fade","slide","zoom","curtain","none"];
+      const KINDS = ["text","image","video","audio","shape","badge","quote"];
+      slides.forEach((sl, sidx) => {
+        const sp = `${prefix}.slides[${sidx}]`;
+        if (sl.layout && !LAYOUTS.includes(sl.layout)) add("error", "programs", "programs.json", `${sp}.layout`, `不支持的版式：${sl.layout}`);
+        if (sl.transition && !TRANS.includes(sl.transition)) add("error", "programs", "programs.json", `${sp}.transition`, `不支持的转场：${sl.transition}`);
+        if (Number(sl.duration_sec || 0) > 3600) add("error", "programs", "programs.json", `${sp}.duration_sec`, "单页自动换页不能超过 3600 秒");
+        if (!validAsset(sl.bg_image)) add("error", "programs", "programs.json", `${sp}.bg_image`, "背景图须为 media/ 路径、https 地址或图片 Data URL");
+        const els = Array.isArray(sl.elements) ? sl.elements : [];
+        if (els.length > 100) add("error", "programs", "programs.json", `${sp}.elements`, "单页元素不能超过 100 个");
+        els.forEach((el, eidx) => {
+          const ep = `${sp}.elements[${eidx}]`;
+          if (el.kind && !KINDS.includes(el.kind)) add("error", "programs", "programs.json", `${ep}.kind`, `不支持的元素类型：${el.kind}`);
+          ["x","y","w","h"].forEach((k) => {
+            const v = Number(el[k] ?? (k === "w" ? 80 : k === "h" ? 15 : 10));
+            const ok = k === "w" || k === "h" ? (v > 0 && v <= 200) : (v >= -60 && v <= 160);
+            if (!ok) add("error", "programs", "programs.json", `${ep}.${k}`, `元素 ${k} 超出范围`);
+          });
+          const fs = Number(el.font_size ?? 32);
+          if (!(fs >= 8 && fs <= 300)) add("error", "programs", "programs.json", `${ep}.font_size`, "字号须在 8 到 300 之间");
+          if (["image","video","audio"].includes(el.kind)) {
+            if (!String(el.src || "").trim()) add("error", "programs", "programs.json", `${ep}.src`, `${el.kind} 元素缺少素材路径`);
+          }
+          if (!validAsset(el.src)) add("error", "programs", "programs.json", `${ep}.src`, "素材路径必须位于 media/ 内，或为允许的 URL / 图片 Data URL");
+        });
+      });
       const order = Number(p.order);
       if (order > 0) {
         if (programOrders.has(order)) add("warning", "programs", "programs.json", `${prefix}.order`, `节目排序值 ${order} 与第 ${programOrders.get(order) + 1} 项重复`);
@@ -269,6 +334,22 @@
       }
     });
 
+    const ltSongs = Array.isArray(s.lyric_turn_songs) ? s.lyric_turn_songs : [];
+    ltSongs.forEach((sg, idx) => {
+      const lp = `lyric_turn_songs[${idx}]`;
+      if (!String(sg.title || '').trim()) add('error', 'settings', 'settings.json', `${lp}.title`, '歌词转身歌曲名称不能为空');
+      const au = String(sg.audio_path || '').trim();
+      if (au && !isSafeMediaPath(au) && !au.startsWith('https://') && !au.startsWith('blob:') && !au.startsWith('data:audio/')) {
+        add('error', 'settings', 'settings.json', `${lp}.audio_path`, '歌曲音频路径须为 media/... 相对路径或 https:// 链接');
+      }
+      const trs = Array.isArray(sg.triggers) ? sg.triggers : [];
+      if (!trs.length) add('warning', 'settings', 'settings.json', `${lp}.triggers`, `歌曲「${sg.title}」尚未添加触发字眼`);
+      trs.forEach((tr, tidx) => {
+        if (!String(tr.word || '').trim()) add('error', 'settings', 'settings.json', `${lp}.triggers[${tidx}].word`, '触发字眼不能为空');
+        const ts = Number(tr.time_sec);
+        if (!Number.isFinite(ts) || ts < -1 || ts > 86400) add('error', 'settings', 'settings.json', `${lp}.triggers[${tidx}].time_sec`, '触发时间点须为 -1（不定时）或 0~86400 秒');
+      });
+    });
     return { ok: errors.length === 0, errors, warnings, details };
   }
 
@@ -304,6 +385,9 @@
     }
     if (Number(g.charades_round_sec) <= 0) g.charades_round_sec = 60;
     if (Number(g.draw_guess_round_sec) <= 0) g.draw_guess_round_sec = 90;
+    if (!Number(g.idiom_turn_sec)) g.idiom_turn_sec = 30;
+    if (!Array.isArray(s.lyric_turn_songs)) s.lyric_turn_songs = [];
+    if (!s.llm) s.llm = { enabled: false, base_url: "https://api.deepseek.com/v1", api_key: "", model: "deepseek-chat", timeout_sec: 25, temperature: 0.75, asr_url: "https://api.deepseek.com/v1/tools/asr", asr_model: "", asr_key: "" };
     return s;
   }
 
@@ -629,6 +713,22 @@
           if (!p.order) p.order = idx + 1;
           if (!p.media_type) p.media_type = "none";
           if (p.enabled === undefined) p.enabled = true;
+          if (!p.project_kind) p.project_kind = Array.isArray(p.slides) && p.slides.length ? "deck" : "media";
+          if (!p.theme) p.theme = "cinnabar";
+          if (!Array.isArray(p.slides)) p.slides = [];
+          p.slides.forEach((sl, sidx) => {
+            if (!sl.id) sl.id = `sl_${idx + 1}_${sidx + 1}`;
+            if (!sl.layout) sl.layout = "title-body";
+            if (!sl.theme) sl.theme = p.theme;
+            if (!sl.transition) sl.transition = "fade";
+            sl.elements = Array.isArray(sl.elements) ? sl.elements : [];
+            sl.elements.forEach((el, eidx) => {
+              if (!el.id) el.id = `el_${sidx}_${eidx}`;
+              if (!Number(el.font_size)) el.font_size = 32;
+              if (!Number(el.opacity) || Number(el.opacity) <= 0) el.opacity = 1;
+              if (!Number(el.line_height) || Number(el.line_height) < 0.9) el.line_height = 1.25;
+            });
+          });
         });
         const report = validateAll({ ...st, programs: next });
         rejectErrors(errorsFor(report, ["programs"]));
@@ -819,6 +919,64 @@
       }
       case "open_config_dir":
         throw new Error("浏览器预览模式不支持打开系统目录，请在桌面端使用");
+      case "set_window_fullscreen": {
+        const want = !!args.fullscreen;
+        if (want && !document.fullscreenElement) { await document.documentElement.requestFullscreen?.(); return true; }
+        if (!want && document.fullscreenElement) { await document.exitFullscreen?.(); return false; }
+        return want;
+      }
+      case "llm_chat": {
+        const cfg = (st.settings && st.settings.llm) || {};
+        if (!cfg.enabled) throw new Error("尚未启用 LLM，请在老师配置端「系统设置 → AI 大模型」中开启");
+        let url = String(cfg.base_url || "").replace(/\/+$/, "");
+        if (!url.endsWith("/chat/completions")) url += "/chat/completions";
+        const localHttp = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(url);
+        if (!url.startsWith("https://") && !localHttp) throw new Error("远端 LLM 接口必须使用 https://");
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), Math.max(5, Number(cfg.timeout_sec) || 25) * 1000);
+        try {
+          const headers = { "Content-Type": "application/json" };
+          if (cfg.api_key) headers.Authorization = `Bearer ${cfg.api_key}`;
+          const body = { model: cfg.model || "gpt-4o-mini", temperature: Number(cfg.temperature ?? 0.75), stream: false, messages: [{ role: "system", content: String(args.systemPrompt || args.system_prompt || "你是班级元旦晚会的金牌导演与幽默主持人。") }, { role: "user", content: String(args.prompt || "") }] };
+          if (args.jsonMode || args.json_mode) body.response_format = { type: "json_object" };
+          const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: ctrl.signal });
+          const data = await res.json();
+          if (!res.ok) throw new Error((data && data.error && data.error.message) || `HTTP ${res.status}`);
+          const text = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
+          if (!text) throw new Error("模型返回了空内容");
+          return { content: text, model: data.model || cfg.model || "" };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      case "asr_transcribe": {
+        const cfg = (st.settings && st.settings.llm) || {};
+        if (!cfg.enabled) throw new Error("尚未启用 AI 能力，请在配置端「系统设置 → AI 大模型与语音」中开启并保存");
+        const aurl = String(cfg.asr_url || "").trim().replace(/\/+$/, "");
+        const akey = String(cfg.asr_key || "").trim() || String(cfg.api_key || "").trim();
+        const localHttp = /^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/i.test(aurl);
+        if (!aurl.startsWith("https://") && !localHttp) throw new Error("ASR 接口请使用 https://（本机 127.0.0.1 / localhost 除外）");
+        if (!akey) throw new Error("未配置 ASR 密钥（asr_key 或 api_key）");
+        const b64 = String(args.audioBase64 || args.audio_base64 || "").replace(/^data:[^;]+;base64,/, "");
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+        if (bytes.length < 64) throw new Error("录音时间太短，请至少说话 1 秒再松开");
+        const mime = String(args.mimeType || args.mime_type || "audio/wav");
+        const ext = mime.includes("mp4") || mime.includes("m4a") ? "m4a" : mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "webm";
+        const fd = new FormData();
+        fd.append("file", new Blob([bytes], { type: mime }), `speech.${ext}`);
+        const dsAsr = aurl.includes("api.deepseek.com") || aurl.endsWith("/tools/asr");
+        if (!dsAsr) {
+          if (cfg.asr_model) fd.append("model", cfg.asr_model);
+          fd.append("language", "zh");
+        }
+        const res = await fetch(aurl, { method: "POST", headers: { Authorization: `Bearer ${akey}` }, body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data && data.error && data.error.message) || (data && data.message) || `HTTP ${res.status}`);
+        if (!data.text || !String(data.text).trim()) throw new Error("没有识别到清晰的人声，请靠近麦克风重试");
+        return { text: String(data.text).trim() };
+      }
       case "toggle_fullscreen": {
         if (!document.fullscreenElement) {
           await document.documentElement.requestFullscreen?.();

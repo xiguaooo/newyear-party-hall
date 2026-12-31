@@ -2,7 +2,7 @@
 
 一套面向教室 Windows 触控一体机 / 投影大屏的双端离线软件：
 
-1. **大屏使用端 `newyear-party-hall`**：默认首页「节目展演」音视频舞台 + 九款互动游戏 + 七合一游戏级抽奖（单抽 / 五连 / 十连）。
+1. **大屏使用端 `newyear-party-hall`**：默认首页「节目展演」音视频舞台 + 十款精选互动游戏（含八上全科内置/AI 题库与语音飞花令）+ 七合一游戏级抽奖（单抽 / 五连 / 十连）。
 2. **老师配置端 `party-config-tool`**：极简清爽 GUI，一屏看懂、两步配完，支持节目单、奖品池、抽奖规则、题库、名单、中奖与祈愿、全局设置与备份恢复，以及**一键导出 U 盘部署包**。
 
 两端共享同一份 `config/` 目录和 Rust 核心库 `crates/party-core`，**零前端框架、零 CDN、零外链资源、运行期完全离线**。全部音效由 Web Audio API 实时合成，全部图标为内联 SVG。
@@ -121,13 +121,13 @@ newyear-party-hall/
 配置端右上角常驻醒目按钮「导出 U 盘部署包」：
 
 1. 自动预检启用节目缺失的视频/音频/封面并醒目提示；
-2. 选择输出文件夹后生成 `NewYearParty_2027_Bundle/`：
-   - `config/`：全部 8 个最新 JSON；
-   - `media/`：仅复制节目单实际引用的媒体/封面；
-   - `logs/`：空目录；
+2. 选择输出文件夹后生成 `NewYearParty_2027_Bundle/`（若目录已存在只增量更新，绝不删除原有文件，覆盖 JSON 前自动备份到 `config_backup_时间戳/`）：
+   - `config/`：全部 8 个最新 JSON + `.portable-config` 便携标记（防止配置端串用旧电脑目录指针）；
+   - `media/`：全量增量复制整个媒体目录（含 `media/music/` 背景音乐，不遗漏未被节目单引用的 BGM）；
+   - `logs/`：日志目录；
    - `启动晚会大屏.bat` / `start-hall.ps1` / `start-hall.sh` / `使用说明.txt`；
-   - 若同级找到 `newyear-party-hall.exe` 一并打包，否则给出放置提示。
-3. 导出后展示已复制媒体清单、缺失提醒与主程序状态。
+   - 自动查找并只打包带 `MZ` 头的 Windows `newyear-party-hall.exe`（推荐放在 `target/windows-runtime/`，由 Windows CI 构建产出），同时附带可选的 `party-config-tool.exe` 与微软 WebView2 离线安装器，老电脑缺 WebView2 时脚本自动离线安装。
+3. 导出结果弹窗明确区分「Windows .exe 已打包」与「仅配置已导出、不能在 Windows 启动」，避免拿 Mac 包去 Windows 大屏踩空。
 
 ### 带日志自检的启动脚本
 

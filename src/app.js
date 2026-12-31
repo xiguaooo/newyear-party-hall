@@ -12,6 +12,7 @@
     emoji_guess: [],
     would_you_rather: [],
     blessings_presets: [],
+    idiom_chain: [],
   };
 
   const GAME_ROUTES = [
@@ -20,10 +21,27 @@
     "bomb-pass",
     "quiz-show",
     "emoji-guess",
-    "charades-buzzer",
-    "would-you-rather",
-    "blessing-wall",
+    "idiom-chain",
+    "reaction-duel",
+    "lantern-riddle",
+    "bayouzi",
+    "lyric-turn",
   ];
+
+  const SKIP_INTRO_ROUTES = new Set(["bayouzi", "lyric-turn"]);
+
+  const GAME_CATEGORIES = {
+    "number-bomb": "暖场",
+    "draw-guess": "默契",
+    "bomb-pass": "暖场",
+    "quiz-show": "知识",
+    "emoji-guess": "默契",
+    "idiom-chain": "知识",
+    "reaction-duel": "反应",
+    "lantern-riddle": "知识",
+    "bayouzi": "现场",
+    "lyric-turn": "现场",
+  };
 
   const getTauriInvoke = () => {
     if (
@@ -127,7 +145,7 @@
     resolveMediaUrl(relativePath) {
       const raw = String(relativePath || "").trim();
       if (!raw) return "";
-      if (/^https?:\/\//i.test(raw)) return raw;
+      if (/^(https?:|data:|blob:)/i.test(raw)) return raw;
       const base = this.mediaBase || "../";
       const encoded = raw
         .split("/")
@@ -218,6 +236,13 @@
       this.bindTap(document.getElementById("btn-host-fullscreen"), () => this.toggleFullscreen());
       this.bindTap(document.getElementById("btn-host-open-dir"), () => this.openConfigDir());
       this.bindTap(document.getElementById("btn-host-open-logs"), () => this.openLogDir());
+      this.bindTap(document.getElementById("btn-host-ambient-fx"), () => {
+        if (!window.FX) return;
+        window.FX.setAmbientFireworks(!window.FX.ambientFireworks);
+        this._syncAmbientBtn();
+        this.toast(window.FX.ambientFireworks ? "已开启氛围烟花（按需渲染）" : "已关闭氛围烟花，恢复零后台渲染", false);
+      });
+      this._syncAmbientBtn();
       this.bindTap(document.getElementById("btn-host-goto-games"), () => {
         hostDrawer.classList.add("hidden");
         this.navigate("games");
@@ -259,12 +284,37 @@
     },
 
     _bindLobbyCards() {
+      this.lobbyFilter = "全部";
       document.querySelectorAll("#view-lobby .game-card[data-route]").forEach((card) => {
         this.bindTap(card, () => {
           if (window.AudioEngine) window.AudioEngine.playTap();
           this.navigate(card.dataset.route);
         });
       });
+      const bar = document.getElementById("lobby-filters");
+      if (bar) {
+        bar.querySelectorAll(".lobby-filter-chip").forEach((chip) => {
+          this.bindTap(chip, () => {
+            this.lobbyFilter = chip.dataset.filter || "全部";
+            bar.querySelectorAll(".lobby-filter-chip").forEach((c) => c.classList.toggle("active", c === chip));
+            this.applyLobbyFilter();
+            if (window.AudioEngine) window.AudioEngine.playTap();
+          });
+        });
+      }
+    },
+
+    applyLobbyFilter() {
+      const f = this.lobbyFilter || "全部";
+      document.querySelectorAll("#view-lobby .game-card[data-route]").forEach((card) => {
+        const cat = card.dataset.cat || GAME_CATEGORIES[card.dataset.route] || "其他";
+        card.classList.toggle("hidden", f !== "全部" && cat !== f);
+      });
+    },
+
+    _syncAmbientBtn() {
+      const btn = document.getElementById("btn-host-ambient-fx");
+      if (btn && window.FX) btn.textContent = window.FX.ambientFireworks ? "氛围烟花：开（点击关闭省帧）" : "氛围烟花：关（极致稳帧）";
     },
 
     bindPress(el, handler) {
@@ -447,6 +497,7 @@
         bomb_pass_max_sec: Number.isFinite(Number(g.bomb_pass_max_sec)) ? Number(g.bomb_pass_max_sec) : 45,
         charades_round_sec: Number.isFinite(Number(g.charades_round_sec)) ? Number(g.charades_round_sec) : 60,
         draw_guess_round_sec: Number.isFinite(Number(g.draw_guess_round_sec)) ? Number(g.draw_guess_round_sec) : 90,
+        idiom_turn_sec: Number.isFinite(Number(g.idiom_turn_sec)) ? Number(g.idiom_turn_sec) : 30,
       };
     },
 
@@ -625,7 +676,7 @@
         const s = this.config.state || {};
         const l = this.getLotterySettings();
         statsEl.textContent =
-          `节目 ${this.getPrograms().length} 个 · 词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 抢答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 二选一 ${(w.would_you_rather || []).length} · 祈愿 ${(w.blessings_presets || []).length} 条\n` +
+          `节目 ${this.getPrograms().length} 个 · 词库：画猜 ${(w.draw_guess || []).length} · 传福 ${(w.bomb_pass || []).length} · 比划 ${(w.charades || []).length} · 问答 ${(w.quiz || []).length} · Emoji ${(w.emoji_guess || []).length} · 成语 ${(w.idiom_chain || []).length}\n` +
           `奖品 ${this.getPrizes().length} 种（余 ${this.getTotalStock()} 份） · 保底计数 SSR ${s.pity_since_ssr || 0}/${l.ssr_pity_threshold} · UR ${s.pity_since_ur || 0}/${l.ur_pity_threshold} · 最近备份 ${s.last_backup_at || "暂无"}`;
       }
     },
@@ -641,18 +692,32 @@
 
     async navigate(routeId) {
       const normalized = routeId === "lobby" ? "games" : routeId;
-      const token = ++this._navToken;
-      if (this.config) await this.refreshIfChanged({ silent: true });
-      if (token !== this._navToken) return;
+      const prev = this.currentRoute;
       this._navigateNow(normalized);
+      // 后台静默同步配置，绝不阻塞界面切换；若切页前已在同页则只补一次轻量检查
+      if (this.config) {
+        const now = performance.now();
+        if (!this._lastNavRefresh || now - this._lastNavRefresh > 1200 || prev === normalized) {
+          this._lastNavRefresh = now;
+          this.refreshIfChanged({ silent: true }).catch(() => {});
+        }
+      }
     },
 
     _navigateNow(routeId) {
-      if (this.activeModule && typeof this.activeModule.unmount === "function") {
-        try {
-          this.activeModule.unmount();
-        } catch (err) {
-          console.error("unmount failed", err);
+      const prevRoute = this.currentRoute;
+      const prevModule = this.activeModule;
+      const keepAliveNext = routeId === "programs" || routeId === "games";
+
+      if (prevModule) {
+        if (prevModule === window.ProgramsModule) {
+          if (typeof prevModule.onDeactivate === "function") {
+            try { prevModule.onDeactivate(); } catch (err) { console.error(err); }
+          } else if (typeof prevModule.unmount === "function") {
+            try { prevModule.unmount(); } catch (err) { console.error(err); }
+          }
+        } else if (typeof prevModule.unmount === "function") {
+          try { prevModule.unmount(); } catch (err) { console.error("unmount failed", err); }
         }
       }
       this.activeModule = null;
@@ -663,17 +728,21 @@
       const viewPrograms = document.getElementById("view-programs");
       const viewLobby = document.getElementById("view-lobby");
       const viewModule = document.getElementById("view-module");
-      const modView = viewModule;
-      modView.innerHTML = "";
       this.currentRoute = routeId;
       this._updateStageNav(routeId);
 
-      viewPrograms.classList.add("hidden");
-      viewLobby.classList.add("hidden");
+      // 非节目页/大厅页的模块仍挂载在 view-module，按需清理其 DOM
+      if (routeId !== "programs" && routeId !== "games" && prevRoute !== routeId) {
+        viewModule.innerHTML = "";
+      } else if (routeId === "games" || routeId === "programs") {
+        viewModule.innerHTML = "";
+      }
+
+      viewPrograms.classList.toggle("hidden", routeId !== "programs");
+      viewLobby.classList.toggle("hidden", routeId !== "games");
       viewModule.classList.add("hidden");
 
       if (routeId === "programs") {
-        viewPrograms.classList.remove("hidden");
         const mod = window.ProgramsModule;
         this.activeModule = mod;
         if (mod && typeof mod.mount === "function") {
@@ -686,33 +755,156 @@
       }
 
       if (routeId === "games") {
-        viewLobby.classList.remove("hidden");
         this.updateStatusBar();
         return;
       }
 
       viewModule.classList.remove("hidden");
-      this.activeModule = routeId === "lottery" ? window.LotteryModule : window.Games[routeId] || null;
-      if (this.activeModule && typeof this.activeModule.mount === "function") {
-        this.activeModule.mount(modView, this);
+      const targetModule = routeId === "lottery" ? window.LotteryModule : window.Games[routeId] || null;
+      if (targetModule && typeof targetModule.mount !== "function") {
+        this.toast("模块未找到，已返回互动游戏大厅", true);
+        this._navigateNow("games");
+        return;
+      }
+      if (GAME_ROUTES.includes(routeId) && targetModule && !SKIP_INTRO_ROUTES.has(routeId)) {
+        this._mountGameIntro(routeId, viewModule, targetModule);
+        return;
+      }
+      this._clearGameIntro();
+      this.activeModule = targetModule;
+      if (targetModule) {
+        targetModule.mount(viewModule, this);
       } else {
         this.toast("模块未找到，已返回互动游戏大厅", true);
         this._navigateNow("games");
       }
     },
 
+    _clearGameIntro() {
+      if (this._introCleanup) {
+        try { this._introCleanup(); } catch (_err) {}
+        this._introCleanup = null;
+      }
+      this._introActive = false;
+      this._introStartFn = null;
+    },
+
+    _mountGameIntro(routeId, viewModule, realModule) {
+      this._clearGameIntro();
+      const meta = (window.GAME_INTROS && window.GAME_INTROS[routeId]) || {
+        title: routeId, category: "互动游戏", tag: "开场介绍", poster: "",
+        slogan: "", summary: "准备好后即可开始游戏。", rules: ["遵守现场主持人规则，友谊第一比赛第二。"],
+        players: "全班同学", duration: "5–10 分钟", props: "大屏投屏", accent: "#f2c96b",
+      };
+      const esc = (s) => this.escapeHtml(String(s == null ? "" : s));
+      viewModule.innerHTML = `
+        <div class="game-intro-screen" style="--intro-accent:${esc(meta.accent)}">
+          <div class="game-intro-topbar">
+            <button class="pill-btn" id="gi-back-top" type="button">← 返回游戏大厅</button>
+            <span class="game-intro-crumb">互动游戏大厅 · ${esc(meta.category)} · 游戏开场展示</span>
+            <span class="game-intro-badge">先介绍 · 后开局</span>
+          </div>
+          <div class="game-intro-grid">
+            <div class="game-intro-left">
+              <div class="game-intro-poster-frame">
+                ${meta.poster ? `<img src="${esc(meta.poster)}" alt="${esc(meta.title)}海报" draggable="false" />` : `<div class="game-intro-poster-fallback">${esc(meta.title)}</div>`}
+              </div>
+              <div class="game-intro-slogan">${esc(meta.slogan)}</div>
+            </div>
+            <div class="game-intro-right">
+              <div class="game-intro-eyebrow">
+                <span class="gi-tag">${esc(meta.tag)}</span>
+                <span class="gi-cat">${esc(meta.category)}</span>
+              </div>
+              <h1 class="game-intro-title">${esc(meta.title)}</h1>
+              <p class="game-intro-summary">${esc(meta.summary)}</p>
+              <div class="game-intro-rules-head"><span>玩法介绍</span><i></i></div>
+              <ol class="game-intro-rules">
+                ${(meta.rules || []).map((r, i) => `<li><span class="gi-num">${i + 1}</span><p>${esc(r)}</p></li>`).join("")}
+              </ol>
+              <div class="game-intro-meta">
+                <div class="gi-meta-item"><small>参与人数</small><b>${esc(meta.players)}</b></div>
+                <div class="gi-meta-item"><small>建议时长</small><b>${esc(meta.duration)}</b></div>
+                <div class="gi-meta-item gi-meta-wide"><small>道具与准备</small><b>${esc(meta.props)}</b></div>
+              </div>
+              <div class="game-intro-actions">
+                <button class="btn-gold game-intro-start" id="gi-start" type="button">开始游戏 ▶</button>
+                <button class="btn-outline game-intro-back2" id="gi-back-bottom" type="button">返回大厅</button>
+                <span class="game-intro-key-hint">按 Enter 开始 · Esc 返回大厅</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      let done = false;
+      const cleanup = () => {
+        window.removeEventListener("keydown", onKey, true);
+      };
+      const startGame = () => {
+        if (done) return;
+        done = true;
+        cleanup();
+        this._introActive = false;
+        this._introCleanup = null;
+        this._introStartFn = null;
+        if (window.AudioEngine) window.AudioEngine.playCorrect();
+        viewModule.innerHTML = "";
+        this.activeModule = realModule;
+        try {
+          realModule.mount(viewModule, this);
+        } catch (err) {
+          console.error("游戏启动失败", err);
+          this.toast(`游戏启动失败：${err && err.message ? err.message : err}`, true);
+        }
+      };
+      const onKey = (e) => {
+        if (e.key !== "Enter" || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        const tag = e.target && e.target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+        e.preventDefault();
+        e.stopPropagation();
+        startGame();
+      };
+      window.addEventListener("keydown", onKey, true);
+      this._introCleanup = cleanup;
+      this._introActive = true;
+      this._introStartFn = startGame;
+      this.activeModule = {
+        isGameIntro: true,
+        unmount: () => { done = true; cleanup(); this._introActive = false; this._introCleanup = null; this._introStartFn = null; },
+        onEscape: () => false,
+      };
+      this.appIntroView = viewModule;
+      this.bindTap(viewModule.querySelector("#gi-start"), startGame);
+      const back = () => { if (window.AudioEngine) window.AudioEngine.playTap(); this.navigate("games"); };
+      this.bindTap(viewModule.querySelector("#gi-back-top"), back);
+      this.bindTap(viewModule.querySelector("#gi-back-bottom"), back);
+    },
+
     triggerShake(level = "light") {
       const stage = document.getElementById("app-stage");
       if (!stage) return;
-      stage.classList.remove("shake-light", "shake-heavy");
-      void stage.offsetWidth;
+      // Web Animations API：纯合成器 transform，不读取 offsetWidth，不触发同步重排
+      if (typeof stage.animate === "function") {
+        if (this._shakeAnim) { try { this._shakeAnim.cancel(); } catch (_e) {} }
+        const heavy = level === "heavy";
+        const amp = heavy ? 12 : 5;
+        const frames = [
+          { transform: "translate3d(0,0,0)" },
+          { transform: `translate3d(${-amp}px, ${amp * 0.5}px, 0)` },
+          { transform: `translate3d(${amp}px, ${-amp * 0.4}px, 0)` },
+          { transform: `translate3d(${-amp * 0.6}px, 0, 0)` },
+          { transform: `translate3d(${amp * 0.5}px, ${amp * 0.3}px, 0)` },
+          { transform: "translate3d(0,0,0)" },
+        ];
+        this._shakeAnim = stage.animate(frames, { duration: heavy ? 360 : 180, easing: "ease-out" });
+        return;
+      }
       const cls = level === "heavy" ? "shake-heavy" : "shake-light";
+      stage.classList.remove("shake-light", "shake-heavy");
       stage.classList.add(cls);
       clearTimeout(this.shakeTimer);
-      this.shakeTimer = setTimeout(
-        () => stage.classList.remove(cls),
-        level === "heavy" ? 620 : 240
-      );
+      this.shakeTimer = setTimeout(() => stage.classList.remove(cls), level === "heavy" ? 620 : 240);
     },
 
     setDangerEdge(opacity, pulseMode = false) {

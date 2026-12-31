@@ -122,6 +122,7 @@ pub struct GameSettings {
     pub number_bomb_max: u32,
     pub bomb_pass_min_sec: u32,
     pub bomb_pass_max_sec: u32,
+    pub idiom_turn_sec: u32,
     pub charades_round_sec: u32,
     pub draw_guess_round_sec: u32,
 }
@@ -133,8 +134,92 @@ impl Default for GameSettings {
             number_bomb_max: 100,
             bomb_pass_min_sec: 15,
             bomb_pass_max_sec: 45,
+            idiom_turn_sec: 30,
             charades_round_sec: 60,
             draw_guess_round_sec: 90,
+        }
+    }
+}
+
+fn default_llm_base_url() -> String {
+    "https://api.deepseek.com/v1".into()
+}
+fn default_llm_model() -> String {
+    "deepseek-chat".into()
+}
+fn default_llm_timeout() -> u32 {
+    25
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct LlmSettings {
+    pub enabled: bool,
+    pub base_url: String,
+    pub api_key: String,
+    pub model: String,
+    pub timeout_sec: u32,
+    pub temperature: f64,
+    pub asr_url: String,
+    pub asr_model: String,
+    pub asr_key: String,
+}
+
+impl Default for LlmSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            base_url: default_llm_base_url(),
+            api_key: String::new(),
+            model: default_llm_model(),
+            timeout_sec: default_llm_timeout(),
+            temperature: 0.75,
+            asr_url: "https://api.deepseek.com/v1/tools/asr".into(),
+            asr_model: String::new(),
+            asr_key: String::new(),
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct LyricTurnTrigger {
+    pub word: String,
+    pub time_sec: f64,
+}
+
+impl Default for LyricTurnTrigger {
+    fn default() -> Self {
+        Self {
+            word: String::new(),
+            time_sec: -1.0,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct LyricTurnSong {
+    pub id: String,
+    pub title: String,
+    pub artist: String,
+    pub audio_path: String,
+    pub enabled: bool,
+    pub triggers: Vec<LyricTurnTrigger>,
+    pub notes: String,
+}
+
+impl Default for LyricTurnSong {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            title: String::new(),
+            artist: String::new(),
+            audio_path: String::new(),
+            enabled: true,
+            triggers: Vec::new(),
+            notes: String::new(),
         }
     }
 }
@@ -151,6 +236,8 @@ pub struct Settings {
     pub admin_pin: String,
     pub lottery: LotterySettings,
     pub games: GameSettings,
+    pub llm: LlmSettings,
+    pub lyric_turn_songs: Vec<LyricTurnSong>,
 }
 
 impl Default for Settings {
@@ -165,6 +252,8 @@ impl Default for Settings {
             admin_pin: String::new(),
             lottery: LotterySettings::default(),
             games: GameSettings::default(),
+            llm: LlmSettings::default(),
+            lyric_turn_songs: defaults::lyric_turn_songs(),
         }
     }
 }
@@ -205,6 +294,18 @@ impl Settings {
             s.games.bomb_pass_min_sec = 15;
             s.games.bomb_pass_max_sec = 45;
         }
+        if s.games.idiom_turn_sec == 0 {
+            s.games.idiom_turn_sec = 30;
+        }
+        s.llm.timeout_sec = s.llm.timeout_sec.clamp(5, 120);
+        if !s.llm.temperature.is_finite() {
+            s.llm.temperature = 0.75;
+        }
+        s.llm.temperature = s.llm.temperature.clamp(0.0, 2.0);
+        if s.llm.asr_url.trim().is_empty() {
+            s.llm.asr_url = "https://api.siliconflow.cn/v1/audio/transcriptions".into();
+        }
+
         if s.games.charades_round_sec == 0 {
             s.games.charades_round_sec = 60;
         }
@@ -341,6 +442,8 @@ pub struct WordsConfig {
     pub bomb_pass: Vec<String>,
     #[serde(default = "defaults::charades")]
     pub charades: Vec<String>,
+    #[serde(default = "defaults::idiom_chain")]
+    pub idiom_chain: Vec<String>,
     #[serde(default = "defaults::quiz")]
     pub quiz: Vec<QuizItem>,
     #[serde(default = "defaults::emoji_guess")]
@@ -446,7 +549,97 @@ pub fn is_safe_media_path(path: &str) -> bool {
     saw_media && saw_component
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub const SLIDE_LAYOUTS: [&str; 12] = [
+    "cover", "title-body", "split", "three-cards", "quote", "media-left",
+    "full-media", "grid", "opera", "timeline", "closing", "blank",
+];
+pub const SLIDE_TRANSITIONS: [&str; 5] = ["fade", "slide", "zoom", "curtain", "none"];
+pub const SLIDE_THEMES: [&str; 7] = ["cinnabar", "ink", "gold", "jade", "indigo", "paper", "opera"];
+pub const ELEMENT_KINDS: [&str; 7] = ["text", "image", "video", "audio", "shape", "badge", "quote"];
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct SlideElement {
+    pub id: String,
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub text: String,
+    pub src: String,
+    pub font_size: f64,
+    pub color: String,
+    pub bg_color: String,
+    pub align: String,
+    pub bold: bool,
+    pub opacity: f64,
+    pub rotation: f64,
+    pub radius: f64,
+    pub fit: String,
+    pub line_height: f64,
+}
+
+impl Default for SlideElement {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            kind: "text".into(),
+            x: 10.0,
+            y: 10.0,
+            w: 80.0,
+            h: 15.0,
+            text: String::new(),
+            src: String::new(),
+            font_size: 32.0,
+            color: "#fff3d6".into(),
+            bg_color: "transparent".into(),
+            align: "left".into(),
+            bold: false,
+            opacity: 1.0,
+            rotation: 0.0,
+            radius: 12.0,
+            fit: "cover".into(),
+            line_height: 1.25,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Slide {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub notes: String,
+    pub layout: String,
+    pub theme: String,
+    pub bg_color: String,
+    pub bg_image: String,
+    pub duration_sec: u32,
+    pub transition: String,
+    pub elements: Vec<SlideElement>,
+}
+
+impl Default for Slide {
+    fn default() -> Self {
+        Self {
+            id: String::new(),
+            title: String::new(),
+            subtitle: String::new(),
+            notes: String::new(),
+            layout: "title-body".into(),
+            theme: "cinnabar".into(),
+            bg_color: String::new(),
+            bg_image: String::new(),
+            duration_sec: 0,
+            transition: "fade".into(),
+            elements: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Program {
     pub id: String,
@@ -460,6 +653,11 @@ pub struct Program {
     pub media_path: String,
     pub cover_path: String,
     pub enabled: bool,
+    pub project_kind: String,
+    pub theme: String,
+    pub loop_play: bool,
+    pub updated_at: String,
+    pub slides: Vec<Slide>,
 }
 
 impl Default for Program {
@@ -476,14 +674,50 @@ impl Default for Program {
             media_path: String::new(),
             cover_path: String::new(),
             enabled: true,
+            project_kind: "deck".into(),
+            theme: "cinnabar".into(),
+            loop_play: false,
+            updated_at: String::new(),
+            slides: Vec::new(),
         }
     }
+}
+
+pub fn is_valid_asset_src(src: &str) -> bool {
+    let s = src.trim();
+    if s.is_empty() || is_safe_media_path(s) {
+        return true;
+    }
+    if s.starts_with("https://") || s.starts_with("http://127.0.0.1:") || s.starts_with("http://localhost:") {
+        return true;
+    }
+    s.starts_with("data:image/") && s.len() <= 4_000_000
 }
 
 pub fn normalize_loaded_programs(programs: &mut [Program]) {
     for (idx, program) in programs.iter_mut().enumerate() {
         if program.order == 0 {
             program.order = (idx + 1) as u32;
+        }
+        if program.project_kind.trim().is_empty() {
+            program.project_kind = if !program.slides.is_empty() { "deck" } else { "media" }.into();
+        }
+        if program.theme.trim().is_empty() {
+            program.theme = "cinnabar".into();
+        }
+        for (sidx, slide) in program.slides.iter_mut().enumerate() {
+            if slide.id.trim().is_empty() {
+                slide.id = format!("sl_{}_{}", idx + 1, sidx + 1);
+            }
+            if slide.layout.is_empty() { slide.layout = "title-body".into(); }
+            if slide.theme.is_empty() { slide.theme = program.theme.clone(); }
+            if slide.transition.is_empty() { slide.transition = "fade".into(); }
+            for (eidx, el) in slide.elements.iter_mut().enumerate() {
+                if el.id.is_empty() { el.id = format!("el_{sidx}_{eidx}"); }
+                if !el.opacity.is_finite() || el.opacity <= 0.0 { el.opacity = 1.0; }
+                if !el.font_size.is_finite() || el.font_size <= 0.0 { el.font_size = 32.0; }
+                if !el.line_height.is_finite() || el.line_height < 0.9 { el.line_height = 1.25; }
+            }
         }
     }
 }
@@ -570,6 +804,53 @@ pub fn validate_programs(programs: &[Program]) -> ValidationReport {
                     idx + 1
                 ),
             );
+        }
+        if p.slides.len() > 200 {
+            r.error("programs", pfile, &format!("{prefix}.slides"), "单个放映项目的页数不能超过 200");
+        }
+        for (sidx, slide) in p.slides.iter().enumerate() {
+            let sp = format!("{prefix}.slides[{sidx}]");
+            if !SLIDE_LAYOUTS.contains(&slide.layout.as_str()) {
+                r.error("programs", pfile, &format!("{sp}.layout"), format!("不支持的幻灯片版式：{}", slide.layout));
+            }
+            if !SLIDE_TRANSITIONS.contains(&slide.transition.as_str()) {
+                r.error("programs", pfile, &format!("{sp}.transition"), format!("不支持的转场方式：{}", slide.transition));
+            }
+            if !slide.theme.is_empty() && !SLIDE_THEMES.contains(&slide.theme.as_str()) {
+                r.warn("programs", pfile, &format!("{sp}.theme"), format!("未知主题 {}，将使用项目主题", slide.theme));
+            }
+            if slide.duration_sec > 3600 {
+                r.error("programs", pfile, &format!("{sp}.duration_sec"), "单页自动换页时长不能超过 3600 秒");
+            }
+            if !is_valid_asset_src(&slide.bg_image) {
+                r.error("programs", pfile, &format!("{sp}.bg_image"), "幻灯片背景图必须是 media/ 相对路径、https 地址或图片 Data URL");
+            }
+            if slide.elements.len() > 100 {
+                r.error("programs", pfile, &format!("{sp}.elements"), "单页元素数量不能超过 100");
+            }
+            for (eidx, el) in slide.elements.iter().enumerate() {
+                let ep = format!("{sp}.elements[{eidx}]");
+                if !ELEMENT_KINDS.contains(&el.kind.as_str()) {
+                    r.error("programs", pfile, &format!("{ep}.kind"), format!("不支持的元素类型：{}", el.kind));
+                }
+                for (name, val) in [("x", el.x), ("y", el.y), ("w", el.w), ("h", el.h)] {
+                    if !val.is_finite() || !(if name == "w" || name == "h" { val > 0.0 && val <= 200.0 } else { val >= -60.0 && val <= 160.0 }) {
+                        r.error("programs", pfile, &format!("{ep}.{name}"), format!("元素 {name} 坐标或尺寸超出范围：{val}"));
+                    }
+                }
+                if !el.font_size.is_finite() || el.font_size < 8.0 || el.font_size > 300.0 {
+                    r.error("programs", pfile, &format!("{ep}.font_size"), "字号必须在 8 到 300 之间");
+                }
+                if el.kind == "image" || el.kind == "video" || el.kind == "audio" {
+                    if el.src.trim().is_empty() {
+                        r.error("programs", pfile, &format!("{ep}.src"), format!("{} 元素缺少素材路径", el.kind));
+                    } else if !is_valid_asset_src(&el.src) {
+                        r.error("programs", pfile, &format!("{ep}.src"), "素材路径必须位于 media/ 内，或为允许的 URL / 图片 Data URL");
+                    }
+                } else if !el.src.trim().is_empty() && !is_valid_asset_src(&el.src) {
+                    r.error("programs", pfile, &format!("{ep}.src"), "背景或装饰素材路径不安全");
+                }
+            }
         }
         if p.order > 0 {
             if let Some(first) = orders.insert(p.order, idx) {
@@ -898,6 +1179,68 @@ pub fn validate_all(
             "画笔接力时长必须大于 0",
         );
     }
+    if g.idiom_turn_sec == 0 {
+        r.error(
+            "settings",
+            sfile,
+            "games.idiom_turn_sec",
+            "成语飞花令回合时长必须大于 0",
+        );
+    }
+    let llm = &settings.llm;
+    if llm.enabled {
+        if !llm.base_url.trim().starts_with("https://") && !llm.base_url.trim().starts_with("http://") {
+            r.error("settings", sfile, "llm.base_url", "LLM 接口地址必须以 http:// 或 https:// 开头");
+        }
+        if llm.api_key.trim().is_empty() {
+            r.error("settings", sfile, "llm.api_key", "启用 LLM 后请填写 API Key");
+        }
+        if llm.model.trim().is_empty() {
+            r.error("settings", sfile, "llm.model", "启用 LLM 后请填写模型名称");
+        }
+    }
+    if llm.enabled {
+        if !(llm.asr_url.trim().starts_with("https://") || llm.asr_url.trim().starts_with("http://")) {
+            r.error("settings", sfile, "llm.asr_url", "ASR 语音识别接口地址必须以 http:// 或 https:// 开头");
+        }
+        if llm.asr_model.trim().len() > 128 {
+            r.error("settings", sfile, "llm.asr_model", "ASR 模型名称过长");
+        }
+        if llm.asr_key.trim().is_empty() && llm.api_key.trim().is_empty() {
+            r.error("settings", sfile, "llm.asr_key", "请填写 ASR 密钥（或填写上方 API Key 供其复用）");
+        }
+    }
+    if !(5..=120).contains(&llm.timeout_sec) {
+        r.error("settings", sfile, "llm.timeout_sec", "LLM 超时时间必须在 5 到 120 秒之间");
+    }
+    if !llm.temperature.is_finite() || !(0.0..=2.0).contains(&llm.temperature) {
+        r.error("settings", sfile, "llm.temperature", "LLM temperature 必须在 0 到 2 之间");
+    }
+    for (idx, song) in settings.lyric_turn_songs.iter().enumerate() {
+        let sp = format!("lyric_turn_songs[{idx}]");
+        if song.title.trim().is_empty() {
+            r.error("settings", sfile, &format!("{sp}.title"), "歌词转身歌曲名称不能为空");
+        }
+        let audio = song.audio_path.trim();
+        if !audio.is_empty() && !is_safe_media_path(audio) && !audio.starts_with("https://") && !audio.starts_with("data:audio/") && !audio.starts_with("blob:") {
+            r.error("settings", sfile, &format!("{sp}.audio_path"), "歌曲音频路径必须是 media/... 相对路径或 https:// 链接");
+        }
+        if song.triggers.is_empty() {
+            r.warn("settings", sfile, &format!("{sp}.triggers"), format!("歌曲《{}》尚未添加触发字眼", song.title));
+        }
+        let mut words_seen = HashSet::new();
+        for (tidx, tr) in song.triggers.iter().enumerate() {
+            let tp = format!("{sp}.triggers[{tidx}]");
+            if tr.word.trim().is_empty() {
+                r.error("settings", sfile, &format!("{tp}.word"), "触发字眼不能为空");
+            } else if !words_seen.insert(tr.word.trim().to_string()) {
+                r.warn("settings", sfile, &format!("{tp}.word"), format!("触发字眼重复：{}", tr.word));
+            }
+            if !tr.time_sec.is_finite() || tr.time_sec < -1.0 || tr.time_sec > 86400.0 {
+                r.error("settings", sfile, &format!("{tp}.time_sec"), "触发时间点须为 -1（不定时）或 0~86400 秒");
+            }
+        }
+    }
 
     let pfile = "prizes.json";
     if prizes.is_empty() {
@@ -950,10 +1293,11 @@ pub fn validate_all(
     }
 
     let wfile = "words.json";
-    let plain_fields: [(&str, &Vec<String>, usize); 4] = [
+    let plain_fields: [(&str, &Vec<String>, usize); 5] = [
         ("draw_guess", &words.draw_guess, 12),
         ("bomb_pass", &words.bomb_pass, 10),
         ("charades", &words.charades, 12),
+        ("idiom_chain", &words.idiom_chain, 24),
         ("blessings_presets", &words.blessings_presets, 20),
     ];
     for (field, items, warn_under) in plain_fields {

@@ -1,0 +1,891 @@
+/* ============================================================
+ * game-draw-reaction.css
+ * draw-guess（dg-）与 reaction-duel（duel-）专属样式
+ * 由 index.html 在 styles.css / upgrade.css 之后引入
+ * ============================================================ */
+
+/* ---------------- 公共 ---------------- */
+.dg-root,
+.duel-root {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dg-root .hidden,
+.duel-root .hidden {
+  display: none !important;
+}
+
+/* ============================================================
+ * 画笔接力 / 三段盲画（dg-）
+ * ============================================================ */
+.dg-root .dg-topbar {
+  flex: none;
+  background: #fff8eb !important;
+  border: 2px solid #d3a443 !important;
+}
+
+.dg-root .dg-inline-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #f3dfb9;
+}
+
+.dg-root .dg-topbar .pill-btn {
+  min-height: 40px;
+  padding: 7px 14px;
+}
+
+.dg-root .draw-wrap {
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.dg-root .dg-prompt-bar {
+  flex: none;
+  padding: 8px 14px;
+  background: #fff8eb !important;
+  border: 2px solid #c9962c !important;
+  gap: 10px;
+}
+
+.dg-root .dg-prompt-left,
+.dg-root .dg-timer-group,
+.dg-root .dg-toolbar-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dg-root .dg-prompt-left {
+  flex: 1 1 560px;
+  min-width: 0;
+}
+
+.dg-root .dg-prompt-bar .dg-prompt-label {
+  color: #6b261e !important;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.dg-root .dg-prompt-bar .dg-word {
+  color: #861a17 !important;
+  font-size: clamp(0.96rem, 1.25vw, 1.15rem);
+  font-weight: 900;
+  line-height: 1.35;
+}
+
+.dg-root .dg-prompt-bar .pill-btn {
+  background: #f7e6c4 !important;
+  color: #641812 !important;
+  border: 1.5px solid #c9962c !important;
+}
+
+.dg-root .dg-phase-pill {
+  background: #6b1418 !important;
+  color: #ffe7ad !important;
+  border-color: #e2b34b !important;
+  font-weight: 900;
+}
+
+.dg-root .dg-timer {
+  min-width: 72px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #4b0c11;
+  color: #fae09b;
+  font-size: 1.45rem;
+  font-weight: 900;
+  text-align: center;
+}
+
+.dg-root .dg-ai-btn {
+  background: #6b1418 !important;
+  color: #ffe7ad !important;
+}
+
+.dg-root .dg-reveal-strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: #5b1016;
+  border: 2px solid #e5b84f;
+  color: #ffe9b5;
+}
+
+.dg-root .dg-reveal-kicker {
+  font-size: 1.12rem;
+  font-weight: 900;
+  color: #ffd978;
+}
+
+.dg-root .dg-name-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 800;
+}
+
+.dg-root .dg-art-name-input {
+  width: min(390px, 42vw);
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid #d3a443;
+  background: #fff8eb;
+  color: #5b1414;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.dg-root .dg-fun-label {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #f2c96b;
+  color: #4a0c10;
+  font-weight: 900;
+}
+
+.dg-root .dg-fun-label + .pill-btn {
+  background: #7a171c;
+  color: #ffe7ad;
+  border-color: #f2c96b;
+}
+
+#dg-shell {
+  position: relative;
+  border: 3px solid #d8ab49;
+  background: #fff8eb;
+}
+
+#dg-shell #dg-canvas {
+  z-index: 1;
+}
+
+#dg-shell #dg-overlays {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* 实色幕布：纯色与不透明条纹，绝不使用半透明底色或整体 opacity */
+#dg-shell #dg-overlays .relay-curtain.dg-curtain,
+#dg-shell #dg-overlays .dg-curtain.relay-curtain.dg-curtain-solid {
+  position: absolute;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  overflow: hidden;
+  text-align: center;
+  background-color: #5b1016 !important;
+  background-image: repeating-linear-gradient(135deg, #5b1016 0px, #5b1016 22px, #72151b 22px, #72151b 44px) !important;
+  color: #ffe8ad !important;
+  border: 3px solid #e8b94f;
+  box-shadow: none;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  font-size: clamp(1.05rem, 1.65vw, 1.5rem);
+  font-weight: 900;
+  user-select: none;
+  transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.72s ease;
+}
+
+#dg-shell #dg-overlays .relay-curtain.dg-adjacent-curtain {
+  background-color: #6b1318 !important;
+  background-image: repeating-linear-gradient(45deg, #6b1318 0px, #6b1318 18px, #7f191e 18px, #7f191e 36px) !important;
+  border-right: 4px solid #ffd66b;
+}
+
+#dg-shell #dg-overlays .dg-curtain-icon,
+#dg-shell #dg-overlays .dg-lock-icon {
+  font-size: clamp(1.9rem, 3vw, 3rem);
+  line-height: 1;
+}
+
+#dg-shell #dg-overlays .dg-curtain-ten {
+  display: inline-block;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #f2c96b;
+  color: #4b0b10;
+  font-size: clamp(0.82rem, 1.05vw, 1rem);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+#dg-shell #dg-overlays .dg-curtain-sub {
+  color: #f6cf7a;
+  font-size: 0.95rem;
+}
+
+/* 未轮到的未来栏位：同样 100% 不透明 */
+#dg-shell #dg-overlays .relay-lock-zone.dg-lock-zone {
+  position: absolute;
+  z-index: 29;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  background-color: #7a171c !important;
+  background-image: repeating-linear-gradient(135deg, #7a171c 0px, #7a171c 26px, #691318 26px, #691318 52px) !important;
+  color: #ffe7ad !important;
+  border: 3px dashed #d8a443;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  font-size: clamp(1rem, 1.5vw, 1.35rem);
+  font-weight: 900;
+  text-align: center;
+  user-select: none;
+  transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.72s ease;
+}
+
+#dg-shell #dg-overlays .dg-lock-zone small {
+  color: #f6cf7a;
+  font-size: 0.95rem;
+}
+
+#dg-shell #dg-overlays .dg-curtain-opening.dg-open-left {
+  transform: translateX(-115%) !important;
+  opacity: 0 !important;
+}
+#dg-shell #dg-overlays .dg-curtain-opening.dg-open-right {
+  transform: translateX(115%) !important;
+  opacity: 0 !important;
+}
+#dg-shell #dg-overlays .dg-curtain-opening.dg-open-up {
+  transform: translateY(-115%) !important;
+  opacity: 0 !important;
+}
+#dg-shell #dg-overlays .dg-curtain-opening.dg-open-down {
+  transform: translateY(115%) !important;
+  opacity: 0 !important;
+}
+#dg-shell #dg-overlays .relay-lock-zone.dg-reveal-away-h {
+  transform: translateX(115%) !important;
+  opacity: 0 !important;
+}
+#dg-shell #dg-overlays .relay-lock-zone.dg-reveal-away-v {
+  transform: translateY(115%) !important;
+  opacity: 0 !important;
+}
+
+#dg-shell #dg-overlays .dg-seam-tag {
+  position: absolute;
+  z-index: 35;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #f4c95d !important;
+  color: #4b0b10 !important;
+  border: 2px solid #7a171c;
+  font-size: 0.86rem;
+  font-weight: 900;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(50, 8, 10, 0.25);
+}
+
+#dg-shell #dg-task-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+#dg-shell .dg-task-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(590px, 78%);
+  box-sizing: border-box;
+  padding: 22px 26px;
+  border-radius: 22px;
+  background: #fff8eb;
+  color: #3d1a14;
+  border: 5px solid #c9962c;
+  box-shadow: 0 24px 55px rgba(45, 6, 10, 0.4);
+  text-align: center;
+  pointer-events: auto;
+}
+
+#dg-shell .dg-task-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #6b1418;
+  color: #ffe7ad;
+  font-weight: 900;
+  font-size: 0.95rem;
+}
+
+#dg-shell .dg-task-value {
+  margin: 14px 0 10px;
+  font-size: clamp(1.9rem, 3.3vw, 3.1rem);
+  line-height: 1.2;
+  font-weight: 900;
+  color: #9c1f1b;
+}
+
+#dg-shell .dg-task-desc {
+  font-size: 1.08rem;
+  line-height: 1.55;
+  font-weight: 800;
+  color: #4c271d;
+}
+
+#dg-shell .dg-task-foot {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: #7a3c28;
+  font-weight: 800;
+}
+
+/* 完全不透明换场遮罩 */
+.dg-root .dg-handoff-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  background-color: #4c0b10 !important;
+  background-image: repeating-linear-gradient(45deg, #4c0b10 0px, #4c0b10 34px, #5c1016 34px, #5c1016 68px) !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.dg-root .dg-handoff-frame {
+  width: min(920px, 92vw);
+  padding: 42px 48px;
+  box-sizing: border-box;
+  border-radius: 30px;
+  background: #691318;
+  border: 5px solid #e8b94f;
+  box-shadow: inset 0 0 0 8px #4c0b10, 0 28px 70px rgba(0, 0, 0, 0.45);
+  text-align: center;
+  color: #fff0c9;
+}
+
+.dg-root .dg-handoff-lanterns {
+  color: #f6cf7a;
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+
+.dg-root .dg-handoff-title {
+  margin: 18px 0 14px;
+  font-size: clamp(2.2rem, 4.2vw, 3.8rem);
+  color: #ffe6a3;
+}
+
+.dg-root .dg-handoff-sub {
+  margin: 0 auto 14px;
+  max-width: 820px;
+  font-size: clamp(1.25rem, 2.2vw, 1.85rem);
+  line-height: 1.5;
+  font-weight: 900;
+  color: #fff8eb;
+}
+
+.dg-root .dg-handoff-rule {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: #4c0b10;
+  color: #f6cf7a;
+  font-weight: 800;
+}
+
+.dg-root .dg-handoff-cd-wrap {
+  margin: 22px 0 20px;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #f6cf7a;
+}
+
+.dg-root .dg-handoff-cd-wrap b {
+  font-size: 2rem;
+  color: #fff8eb;
+}
+
+.dg-root .dg-handoff-btn {
+  padding: 15px 36px !important;
+  font-size: 1.35rem !important;
+}
+
+.dg-root .dg-toolbar {
+  background: #4b0d12 !important;
+  border-color: #c9962c !important;
+}
+
+.dg-root .dg-tool-sep {
+  width: 1px;
+  height: 28px;
+  background: #d3a443;
+  margin: 0 4px;
+}
+
+.dg-root .dg-replay-btn,
+.dg-root #dg-replay-2x,
+.dg-root #dg-replay-4x,
+.dg-root #dg-replay-8x {
+  color: #ffe7ad !important;
+  border-color: #d3a443 !important;
+  background: #6b1418 !important;
+}
+
+/* ============================================================
+ * 极限反应对抗 · 色彩舒尔特（duel-）
+ * ============================================================ */
+.duel-root .duel-topbar {
+  flex: none;
+  background: #fff8eb !important;
+  border: 2px solid #d3a443 !important;
+}
+
+.duel-root .duel-score-board {
+  background: #6b1418 !important;
+  color: #ffe7ad !important;
+  border-color: #d3a443 !important;
+  font-weight: 900;
+}
+
+.duel-root .duel-bo-btn {
+  font-weight: 900 !important;
+}
+
+.duel-root .duel-bo-explain {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 7px 16px;
+  border-radius: 12px;
+  background: #4b0c11;
+  border: 1.5px solid #c9962c;
+  color: #ffe8b8;
+  font-size: 0.96rem;
+  line-height: 1.35;
+  font-weight: 700;
+}
+
+.duel-root .duel-bo-explain b {
+  color: #ffd166;
+}
+
+.duel-root .duel-bo-tip {
+  color: #f2c96b;
+  font-size: 0.88rem;
+}
+
+.duel-arena-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duel-progress-board {
+  flex: none;
+  padding: 8px 14px 10px;
+  border-radius: 16px;
+  background: #2d0b10;
+  border: 2px solid #d8ab49;
+  color: #fff1cf;
+}
+
+.duel-rule-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: clamp(0.94rem, 1.2vw, 1.12rem);
+  font-weight: 800;
+}
+
+.duel-rule-line b {
+  color: #ffd166;
+}
+
+.duel-elapsed-box {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #5b1418;
+  color: #f6cf7a;
+}
+
+.duel-top-progress-pair {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.duel-top-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-size: 0.98rem;
+}
+
+.duel-top-progress.duel-p1 {
+  background: #123047;
+  border: 1.5px solid #4db2ff;
+}
+
+.duel-top-progress.duel-p2 {
+  background: #4c1b12;
+  border: 1.5px solid #e8a33b;
+}
+
+.duel-top-step {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #1c2534;
+  color: #fff1cf;
+  font-weight: 800;
+}
+
+.duel-top-step.duel-step-active {
+  background: #f2c96b;
+  color: #3b110c !important;
+  box-shadow: 0 0 0 2px #fff1c9;
+}
+
+.duel-top-step.duel-step-done {
+  background: #2f8f5b;
+  color: #ffffff !important;
+}
+
+.duel-root .duel-fused-wrap {
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr) 6px minmax(0, 1fr);
+  gap: 0;
+  border: 3px solid #d8ab49;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.duel-root .duel-divider {
+  background: #d8ab49;
+}
+
+.duel-root .duel-fused-side.p1 {
+  background: linear-gradient(155deg, #12324d 0%, #0c1a2a 100%);
+}
+
+.duel-root .duel-fused-side.p2 {
+  background: linear-gradient(205deg, #4b1b12 0%, #23100d 100%);
+}
+
+.duel-root .duel-fused-side {
+  padding: 10px 18px 14px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.duel-root .duel-side-head {
+  flex: none;
+  font-size: clamp(1.15rem, 1.65vw, 1.5rem);
+}
+
+.duel-root .duel-team-name {
+  font-weight: 900;
+}
+
+.duel-root .duel-score-pill {
+  background: #1d1012;
+  border: 1.5px solid #d8ab49;
+  color: #ffe6a3;
+  font-size: 1rem;
+  padding: 5px 13px;
+}
+
+.duel-side-steps {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #f2c96b;
+  font-weight: 900;
+}
+
+.duel-step-pill {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #1d2534;
+  color: #fff1cf;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  font-size: 0.95rem;
+}
+
+.duel-step-pill.duel-step-active {
+  background: #f2c96b;
+  color: #3b110c;
+  border-color: #fff1c9;
+}
+
+.duel-step-pill.duel-step-done {
+  background: #2f8f5b;
+  color: #ffffff;
+  border-color: #9bf0bc;
+}
+
+.duel-stage-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.duel-stroop-panel {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.duel-panel-tip {
+  flex: none;
+  text-align: center;
+  color: #ffe7b5;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.duel-panel-tip b {
+  color: #ffd166;
+}
+
+.duel-root .duel-stroop-box {
+  flex: 1;
+  min-height: 64px;
+  background: #0b1220 !important;
+  border: 2px solid #d8ab49 !important;
+  border-radius: 18px;
+}
+
+.duel-root .duel-stroop-box .stroop-char {
+  font-size: clamp(3.6rem, 10vh, 7rem);
+  line-height: 1;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.38);
+}
+
+.duel-root .duel-stroop-btns {
+  flex: none;
+  height: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.duel-root .duel-stroop-btn {
+  min-height: 64px;
+  height: 9vh;
+  max-height: 88px;
+  border-radius: 14px;
+  font-size: clamp(1.35rem, 2vw, 1.85rem);
+  font-weight: 900;
+  color: #161016 !important;
+  border: 3px solid rgba(255, 255, 255, 0.65);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.duel-root .duel-stroop-btn.duel-good-flash {
+  box-shadow: 0 0 0 4px #ffffff, 0 0 24px #7dffb0;
+  transform: scale(0.97);
+}
+
+.duel-root .duel-stroop-panel .duel-freeze {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  background: #1b4d6b !important;
+  border: 4px solid #8fd3ff !important;
+  border-radius: 18px;
+  color: #ffffff !important;
+  font-size: 1.6rem;
+}
+
+.duel-schulte-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.duel-sch-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.duel-sch-next {
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #5b1418;
+  border: 1.5px solid #e8b94f;
+  color: #fff0c9;
+  font-size: 1.12rem;
+  font-weight: 900;
+}
+
+.duel-sch-next b {
+  font-size: 1.55rem;
+  color: #ffd166;
+}
+
+.duel-sch-hint {
+  color: #ffe7b5;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.duel-root .duel-schulte-grid {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 660px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* 黑白棋盘格对比铁律：内联底色 + 高特异性 !important 双保险 */
+#duel-arena-root .schulte-cell.duel-cell.duel-cell-light {
+  background-color: #fff8eb !important;
+  color: #2b1410 !important;
+  border: 3px solid #d6a94b !important;
+  opacity: 1 !important;
+}
+
+#duel-arena-root .schulte-cell.duel-cell.duel-cell-dark {
+  background-color: #171b28 !important;
+  color: #fff8eb !important;
+  border: 3px solid #5b647a !important;
+  opacity: 1 !important;
+}
+
+#duel-arena-root .schulte-cell.duel-cell {
+  position: relative;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 12px;
+  font-size: clamp(1.65rem, 3.2vw, 2.8rem);
+  font-weight: 900;
+  line-height: 1;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+#duel-arena-root .schulte-cell.duel-cell.done,
+#duel-arena-root .schulte-cell.duel-cell-light.done,
+#duel-arena-root .schulte-cell.duel-cell-dark.done {
+  background-color: #2f8f5b !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 3px solid #b8ffd0 !important;
+  opacity: 1 !important;
+}
+
+#duel-arena-root .schulte-cell.duel-cell.done::after {
+  content: "✓";
+  position: absolute;
+  right: 7px;
+  top: 5px;
+  font-size: 1.05rem;
+  color: #eaffef;
+}
+
+#duel-arena-root .schulte-cell.duel-cell.err,
+#duel-arena-root .schulte-cell.duel-cell-light.err,
+#duel-arena-root .schulte-cell.duel-cell-dark.err {
+  background-color: #d62828 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border-color: #fff1c9 !important;
+  opacity: 1 !important;
+}
+
+.duel-root .duel-countdown {
+  background: rgba(42, 7, 12, 0.78);
+  color: #ffe08e;
+  text-shadow: 0 6px 28px rgba(0, 0, 0, 0.55);
+}
+
+.duel-root .duel-win-card {
+  border: 3px solid #d8ab49;
+}
+
+.duel-root .duel-win-trophy {
+  font-size: 4.4rem;
+  line-height: 1;
+}
+
+.duel-root .duel-win-sub {
+  margin: 10px 0 18px;
+  font-size: 1.2rem;
+  line-height: 1.5;
+  color: #5e241c;
+  font-weight: 800;
+}
+
+@media (max-height: 760px) {
+  .dg-root .dg-topbar .pill-btn,
+  .duel-root .duel-topbar .pill-btn { min-height: 36px; padding: 5px 11px; }
+  .duel-progress-board { padding: 5px 12px 7px; }
+  .duel-rule-line { font-size: 0.92rem; }
+  .duel-top-progress { padding: 3px 8px; font-size: 0.9rem; }
+  .duel-root .duel-fused-side { padding: 7px 14px 10px; gap: 5px; }
+  .duel-stroop-panel { gap: 6px; }
+  .duel-root .duel-stroop-btn { min-height: 50px; }
+  .duel-root .duel-schulte-grid { gap: 7px; }
+}

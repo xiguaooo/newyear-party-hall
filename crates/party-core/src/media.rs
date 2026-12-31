@@ -95,7 +95,7 @@ fn media_kind_spec(kind: &str) -> Result<(&'static str, &'static [&'static str])
             "media/audio",
             &["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"],
         )),
-        "cover" => Ok(("media/covers", &["jpg", "jpeg", "png", "webp", "gif"])),
+        "cover" | "image" => Ok(("media/covers", &["jpg", "jpeg", "png", "webp", "gif", "svg", "bmp"])),
         _ => Err(format!("未知媒体类型：{kind}")),
     }
 }
@@ -198,6 +198,7 @@ fn mime_for(path: &Path) -> &'static str {
         "png" => "image/png",
         "webp" => "image/webp",
         "gif" => "image/gif",
+        "bmp" => "image/bmp",
         "svg" => "image/svg+xml",
         _ => "application/octet-stream",
     }

@@ -42,6 +42,9 @@
         "type": "offlineInstaller",
         "silent": false
       }
+    },
+    "macOS": {
+      "infoPlist": "Info.plist"
     }
   }
 }

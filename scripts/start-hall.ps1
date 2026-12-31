@@ -73,28 +73,83 @@ $exeInfo = Get-Item $exe
 Write-Log "OK" ("找到大屏端程序：{0}（{1:N1} MB）" -f $exeInfo.Name, ($exeInfo.Length / 1MB))
 
 # 3. WebView2 Runtime（Windows）
-$wv2Found = $false
-$keys = @(
-  "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
-  "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
-  "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-)
-foreach ($k in $keys) {
-  try {
-    $pv = (Get-ItemProperty -Path $k -Name pv -ErrorAction Stop).pv
-    if ($pv -and $pv -ne "0.0.0.0") {
-      Write-Log "OK" "WebView2 Runtime：已安装（版本 $pv）"
-      $wv2Found = $true
-      break
-    }
-  } catch { }
+function Test-WebView2Installed {
+  $keys = @(
+    "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+    "HKCU:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+  )
+  foreach ($k in $keys) {
+    try {
+      $pv = (Get-ItemProperty -Path $k -Name pv -ErrorAction Stop).pv
+      if ($pv -and $pv -ne "0.0.0.0") {
+        return $true
+      }
+    } catch { }
+  }
+  return $false
 }
-if (-not $wv2Found) {
+
+function Wait-InstallerProcess {
+  param($Process, [int]$TimeoutMs = 180000)
+  if ($null -eq $Process) { return $false }
+  $exited = $Process.WaitForExit($TimeoutMs)
+  if (-not $exited) {
+    Write-Log "WARN" "WebView2 安装器超时未结束（PID $($Process.Id)），准备结束该进程后重试。"
+    try { $Process.Kill() } catch { }
+    return $false
+  }
+  return ($Process.ExitCode -eq 0)
+}
+
+$wv2Found = Test-WebView2Installed
+if ($wv2Found) {
+  Write-Log "OK" "WebView2 Runtime：已安装（注册表检测通过）"
+} else {
   $fixed = Get-ChildItem -Path $Root -Directory -Filter "WebView2*" -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($fixed) {
     Write-Log "WARN" "注册表未检测到 WebView2，但同目录发现 $($fixed.Name)，将尝试使用便携运行时。"
+  }
+  $installer = Join-Path $Root "MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
+  if (Test-Path $installer) {
+    Write-Log "WARN" "未检测到 WebView2 Runtime，发现包内离线安装器，开始自动安装（全程离线）..."
+    $attempts = @(
+      @{ Label = "静默安装 /silent /install"; Args = @("/silent", "/install"); Timeout = 180000 },
+      @{ Label = "被动安装 /passive /install"; Args = @("/passive", "/install"); Timeout = 180000 }
+    )
+    foreach ($attempt in $attempts) {
+      if (Test-WebView2Installed) { break }
+      try {
+        Write-Log "INFO" "正在尝试$($attempt.Label) ..."
+        $p = Start-Process -FilePath $installer -ArgumentList $attempt.Args -PassThru
+        $ok = Wait-InstallerProcess $p $attempt.Timeout
+        if ($ok -and (Test-WebView2Installed)) {
+          Write-Log "OK" "WebView2 Runtime 自动安装成功。"
+          $wv2Found = $true
+          break
+        }
+        Write-Log "WARN" "$($attempt.Label) 未确认完成（或退出码非 0），准备换方式重试。"
+      } catch {
+        Write-Log "WARN" "执行 WebView2 安装器出错：$($_.Exception.Message)"
+      }
+    }
+    if (-not (Test-WebView2Installed)) {
+      Write-Log "WARN" "自动静默/被动安装未确认成功，正在打开安装器界面，请在弹窗中点击「安装」（最长等待 300 秒）..."
+      try {
+        $pManual = Start-Process -FilePath $installer -PassThru
+        $null = $pManual.WaitForExit(300000)
+      } catch {
+        Write-Log "WARN" "打开安装器失败：$($_.Exception.Message)"
+      }
+      if (Test-WebView2Installed) {
+        $wv2Found = $true
+        Write-Log "OK" "WebView2 Runtime 已安装完成。"
+      } else {
+        Write-Log "WARN" "仍未确认 WebView2 Runtime 已安装，将直接尝试启动大屏；若白屏请手动运行 $installer（可右键管理员运行）。"
+      }
+    }
   } else {
-    Write-Log "WARN" "未检测到 WebView2 Runtime。若启动后白屏，请先安装微软 WebView2 离线安装包。"
+    Write-Log "WARN" "未检测到 WebView2 Runtime，且包根目录未附带 MicrosoftEdgeWebView2RuntimeInstallerX64.exe。若启动后白屏，请先安装微软 WebView2 离线安装包。"
   }
 }
 
@@ -183,6 +238,7 @@ if (Test-Path $ProgramsPath) {
 # 6. 启动并记录 PID / 退出码
 Write-Log "INFO" "正在启动大屏端……"
 try {
+  $env:NEWYEAR_PARTY_CONFIG_DIR = $ConfigDir
   $proc = Start-Process -FilePath $exe -WorkingDirectory $Root -PassThru
   Write-Log "OK" "大屏端已启动，PID = $($proc.Id)"
   $proc.WaitForExit()

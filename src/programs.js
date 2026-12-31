@@ -25,6 +25,9 @@
     rafId: null,
     muted: false,
     timers: [],
+    immersive: false,
+    _immersiveKeyHandler: null,
+    _immersiveFsListener: null,
 
     mount(container, app) {
       this.container = container;
@@ -35,12 +38,25 @@
       container.innerHTML = `
         <div id="prog-list-root" class="programs-screen"></div>
         <div id="prog-player-root" class="prog-player-root hidden"></div>
+        <button id="prog-immersive-exit" class="prog-immersive-exit" data-immersive-toggle type="button" style="display:none">退出沉浸全屏 (Esc)</button>
       `;
+      this._setImmersive(false, true);
       this._renderList();
       this._applyHeaderMeta();
+      this._bindImmersiveEvents();
+      container.addEventListener('click', (e) => {
+        const t = e.target && e.target.closest && e.target.closest('[data-immersive-toggle]');
+        if (t && container.contains(t)) {
+          e.stopPropagation();
+          e.preventDefault();
+          this._setImmersive(!this.immersive);
+        }
+      });
     },
 
     unmount() {
+      this._setImmersive(false, true);
+      this._unbindImmersiveEvents();
       this._closePlayer(false);
       this.timers.forEach((t) => clearTimeout(t));
       this.timers = [];
@@ -63,6 +79,10 @@
     },
 
     onEscape() {
+      if (this.immersive) {
+        this._setImmersive(false);
+        return true;
+      }
       if (this.player) {
         this._closePlayer(true);
         return true;
@@ -156,10 +176,15 @@
             <h1 class="programs-title gold-glow" id="prog-hero-title">2027 元旦联欢会</h1>
             <p class="programs-subtitle" id="prog-hero-sub">流光溢彩的舞台，属于每一个发光的你</p>
           </div>
-          <button id="prog-start-first" class="btn-gold programs-start-btn" type="button" ${programs.length ? "" : "disabled"}>
-            <span class="start-btn-glow" aria-hidden="true"></span>
-            开始开场节目 ▶
-          </button>
+          <div class="programs-hero-btns">
+            <button class="btn-outline" data-immersive-toggle type="button">
+              <span data-immersive-label>${this.immersive ? "退出沉浸全屏" : "⛶ 沉浸全屏"}</span>
+            </button>
+            <button id="prog-start-first" class="btn-gold programs-start-btn" type="button" ${programs.length ? "" : "disabled"}>
+              <span class="start-btn-glow" aria-hidden="true"></span>
+              开始开场节目 ▶
+            </button>
+          </div>
         </header>
         ${
           programs.length
@@ -184,6 +209,54 @@
       this.app.bindTap(root.querySelector("#prog-start-first"), () => {
         if (programs.length) this._openProgram(0);
       });
+      this._syncImmersiveButtons();
+    },
+
+    _bindImmersiveEvents() {
+      this._unbindImmersiveEvents();
+      this._immersiveKeyHandler = (e) => {
+        if (e.key === 'Escape' && this.immersive) {
+          e.preventDefault();
+          this._setImmersive(false);
+        }
+      };
+      this._immersiveFsListener = () => {
+        if (!document.fullscreenElement && this.immersive) {
+          this._setImmersive(false, true);
+        }
+      };
+      document.addEventListener('keydown', this._immersiveKeyHandler);
+      document.addEventListener('fullscreenchange', this._immersiveFsListener);
+    },
+
+    _unbindImmersiveEvents() {
+      if (this._immersiveKeyHandler) document.removeEventListener('keydown', this._immersiveKeyHandler);
+      if (this._immersiveFsListener) document.removeEventListener('fullscreenchange', this._immersiveFsListener);
+      this._immersiveKeyHandler = null;
+      this._immersiveFsListener = null;
+    },
+
+    _setImmersive(on, skipFs) {
+      this.immersive = !!on;
+      document.body.classList.toggle('programs-immersive-mode', this.immersive);
+      this._syncImmersiveButtons();
+      if (skipFs) return;
+      try {
+        if (this.immersive && !document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else if (!this.immersive && document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      } catch (_e) {}
+    },
+
+    _syncImmersiveButtons() {
+      if (!this.container) return;
+      this.container.querySelectorAll('[data-immersive-label]').forEach((el) => {
+        el.textContent = this.immersive ? '退出沉浸全屏' : '⛶ 沉浸全屏';
+      });
+      const exitBtn = document.getElementById('prog-immersive-exit');
+      if (exitBtn) exitBtn.style.display = this.immersive ? 'block' : '';
     },
 
     _openProgram(index) {
@@ -273,6 +346,7 @@
         <div class="prog-player-spotlights" aria-hidden="true"><i></i><i></i><i></i></div>
         <header class="prog-player-head">
           <button class="pill-btn prog-close-btn" id="prog-close" type="button">← 返回节目单</button>
+          <button class="btn-outline prog-immersive-head-btn" data-immersive-toggle type="button"><span data-immersive-label>${this.immersive ? "退出沉浸全屏" : "⛶ 沉浸全屏"}</span></button>
           <div class="prog-player-meta">
             <span class="program-type-badge type-${type}">${esc(TYPE_LABELS[type])}</span>
             <span class="prog-player-index tabular">PROGRAM ${String(idx + 1).padStart(2, "0")}</span>

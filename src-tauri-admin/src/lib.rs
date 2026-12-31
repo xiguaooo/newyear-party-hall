@@ -136,7 +136,7 @@ async fn pick_media_file(kind: String) -> Result<Option<String>, String> {
         let dialog = match kind.as_str() {
             "video" => dialog.add_filter("视频文件", &["mp4", "webm", "mov", "mkv", "m4v", "avi"]),
             "audio" => dialog.add_filter("音频文件", &["mp3", "wav", "m4a", "aac", "ogg", "oga", "flac"]),
-            "cover" => dialog.add_filter("封面图片", &["jpg", "jpeg", "png", "webp", "gif"]),
+            "cover" | "image" => dialog.add_filter("图片素材", &["jpg", "jpeg", "png", "webp", "gif", "svg", "bmp"]),
             _ => dialog,
         };
         dialog
@@ -267,6 +267,35 @@ fn open_config_dir(lock: Lock<'_>) -> Result<String, String> {
     })
 }
 
+#[tauri::command]
+async fn llm_chat(
+    system_prompt: Option<String>,
+    prompt: String,
+    json_mode: Option<bool>,
+    lock: State<'_, ConfigLock>,
+) -> Result<party_core::llm::LlmChatResponse, String> {
+    let dir = lock.current_dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        party_core::llm::llm_complete(&dir, system_prompt.as_deref(), &prompt, json_mode.unwrap_or(false))
+    })
+    .await
+    .map_err(|e| format!("LLM 任务异常：{e}"))?
+}
+
+#[tauri::command]
+async fn asr_transcribe(
+    audio_base64: String,
+    mime_type: Option<String>,
+    lock: State<'_, ConfigLock>,
+) -> Result<party_core::llm::AsrTranscribeResponse, String> {
+    let dir = lock.current_dir()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        party_core::llm::asr_transcribe(&dir, &audio_base64, mime_type.as_deref())
+    })
+    .await
+    .map_err(|e| format!("ASR 后台任务异常：{e}"))?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -357,7 +386,9 @@ pub fn run() {
             reset_history,
             export_history_csv,
             export_blessings_csv,
-            open_config_dir
+            open_config_dir,
+            llm_chat,
+            asr_transcribe
         ])
         .run(tauri::generate_context!())
         .expect("启动元旦联欢会配置管理工具失败");

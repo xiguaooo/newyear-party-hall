@@ -13,6 +13,8 @@ use party_core::export::*;
 use party_core::lottery::*;
 use party_core::media::*;
 use party_core::models::*;
+use party_core::defaults;
+use party_core::llm::{chat_completions_url, extract_chat_content, strip_code_fences};
 use party_core::storage::*;
 use serde::Serialize;
 
@@ -518,6 +520,7 @@ fn sample_program(id: &str, media_type: &str, media_path: &str) -> Program {
         media_path: media_path.into(),
         cover_path: String::new(),
         enabled: true,
+        ..Program::default()
     }
 }
 
@@ -525,6 +528,10 @@ fn sample_program(id: &str, media_type: &str, media_path: &str) -> Program {
 fn programs_config_roundtrip_and_validation() {
     let tmp = TempDir::new("programs");
     let config = tmp.path().join("config");
+    let payload = load_config_in_dir(&config).unwrap();
+    assert_eq!(payload.programs.len(), defaults::programs().len());
+    assert!(payload.programs.iter().any(|p| !p.slides.is_empty()));
+    fs::write(config.join("programs.json"), "[]").unwrap();
     let payload = load_config_in_dir(&config).unwrap();
     assert!(payload.programs.is_empty());
     assert!(config.join("programs.json").is_file());
@@ -619,7 +626,7 @@ fn export_deploy_bundle_packages_config_media_scripts() {
     fs::write(deploy.join("media/videos/prog_001.mp4"), b"video-bytes").unwrap();
     fs::write(deploy.join("media/covers/prog_001.jpg"), b"cover-bytes").unwrap();
     fs::write(deploy.join("media/videos/unused.mp4"), b"unused").unwrap();
-    fs::write(deploy.join("newyear-party-hall.exe"), b"fake-exe").unwrap();
+    fs::write(deploy.join("newyear-party-hall.exe"), b"MZ-fake-windows-pe-for-test").unwrap();
 
     let mut program = sample_program("prog_001", "video", "media/videos/prog_001.mp4");
     program.cover_path = "media/covers/prog_001.jpg".into();
@@ -640,16 +647,17 @@ fn export_deploy_bundle_packages_config_media_scripts() {
     assert_eq!(bundle_programs[0].id, "prog_001");
     assert!(bundle.join("media/videos/prog_001.mp4").is_file());
     assert!(bundle.join("media/covers/prog_001.jpg").is_file());
-    assert!(!bundle.join("media/videos/unused.mp4").exists());
+    assert!(bundle.join("media/videos/unused.mp4").is_file());
     assert!(bundle.join("logs").is_dir());
     assert!(bundle.join("启动晚会大屏.bat").is_file());
     assert!(bundle.join("start-hall.ps1").is_file());
     assert!(bundle.join("start-hall.sh").is_file());
     assert!(bundle.join("使用说明.txt").is_file());
     assert!(bundle.join("newyear-party-hall.exe").is_file());
+    assert!(bundle.join("config/.portable-config").is_file());
     assert_eq!(report.config_files, CONFIG_FILES.len() as u32);
     assert!(report.exe_bundled);
-    assert_eq!(report.copied_media.len(), 2);
+    assert_eq!(report.copied_media.len(), 3);
 
     // Missing enabled media must be surfaced by both preflight and export.
     let missing = vec![sample_program("prog_missing", "audio", "media/audio/nope.mp3")];
@@ -778,4 +786,50 @@ fn csv_exports_prefix_formula_injection() {
     let blessing_text = fs::read_to_string(&blessing_path).unwrap();
     assert!(blessing_text.contains("'@作者"), "{blessing_text}");
     assert!(blessing_text.contains(",'=cmd|' /C calc'!A0,"), "{blessing_text}");
+}
+
+#[test]
+fn slide_projects_validate_assets_and_bundle_slide_media() {
+    let tmp = TempDir::new("slide_bundle");
+    let deploy = tmp.path().join("deploy");
+    let config = deploy.join("config");
+    let mut p = Program {
+        id: "deck_demo".into(),
+        order: 1,
+        title: "测试放映片".into(),
+        slides: vec![Slide {
+            id: "s1".into(),
+            layout: "media-left".into(),
+            theme: "jade".into(),
+            bg_image: "media/covers/bg.png".into(),
+            elements: vec![
+                SlideElement { kind: "image".into(), src: "media/images/pic.png".into(), ..SlideElement::default() },
+                SlideElement { kind: "video".into(), src: "https://example.com/a.mp4".into(), ..SlideElement::default() },
+                SlideElement { kind: "audio".into(), src: "media/audios/bgm.mp3".into(), ..SlideElement::default() },
+            ],
+            ..Slide::default()
+        }],
+        ..Program::default()
+    };
+    assert!(save_programs_in_dir(&config, vec![p.clone()]).is_ok());
+    assert_eq!(program_media_refs(&p).len(), 3);
+
+    // Unsafe element src is rejected and does not clobber saved deck.
+    p.slides[0].elements[0].src = "../escape.png".into();
+    assert!(save_programs_in_dir(&config, vec![p]).is_err());
+    assert_eq!(load_config_in_dir(&config).unwrap().programs[0].id, "deck_demo");
+}
+
+#[test]
+fn llm_url_and_response_parsing_rules() {
+    assert_eq!(chat_completions_url("https://api.openai.com/v1/").unwrap(), "https://api.openai.com/v1/chat/completions");
+    assert_eq!(chat_completions_url("https://api.deepseek.com/v1/chat/completions").unwrap(), "https://api.deepseek.com/v1/chat/completions");
+    assert!(chat_completions_url("http://evil.example.com/v1").is_err());
+    assert_eq!(chat_completions_url("http://127.0.0.1:11434/v1").unwrap(), "http://127.0.0.1:11434/v1/chat/completions");
+
+    let raw = serde_json::json!({"choices": [{"message": {"content": "```json\n{\"a\":1}\n```"}}]});
+    let content = extract_chat_content(&raw).unwrap();
+    assert_eq!(strip_code_fences(&content), "{\"a\":1}");
+    let err = serde_json::json!({"error": {"message": "密钥无效"}});
+    assert!(extract_chat_content(&err).unwrap_err().contains("密钥无效"));
 }

@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const MAX_PARTICLES = 420;
+  const MAX_PARTICLES = 320;
   const MAX_STARS = 90;
   const MAX_MOTES = 46;
   const TAU = Math.PI * 2;
@@ -26,7 +26,8 @@
       this.stars = [];
       this.motes = [];
       this.starfieldEnabled = false;
-      this.ambientFireworks = true;
+      this.ambientFireworks = false;
+      try { localStorage.removeItem("party_fx_ambient"); } catch (_e) {}
       this.nextAmbientAt = 0;
       this.rafId = null;
       this.lastTime = 0;
@@ -38,12 +39,12 @@
       this.ctx = canvasEl.getContext("2d", { alpha: true });
       this.resize();
       window.addEventListener("resize", () => this.resize());
-      this._ensureLoop();
+      if (this._isActive()) this._ensureLoop();
     }
 
     resize() {
       if (!this.canvas || !this.ctx) return;
-      this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      this.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       this.width = window.innerWidth || 1280;
       this.height = window.innerHeight || 720;
       this.canvas.width = Math.round(this.width * this.dpr);
@@ -85,19 +86,44 @@
       }
     }
 
+    _isActive() {
+      return !!(
+        this.particles.length ||
+        this.rings.length ||
+        this.pending.length ||
+        this.starfieldEnabled ||
+        this.ambientFireworks
+      );
+    }
+
     _ensureLoop() {
-      if (this.rafId !== null) return;
+      if (this.rafId !== null || !this.ctx || !this._isActive()) return;
       this.lastTime = performance.now();
       this.rafId = requestAnimationFrame(this._boundTick);
     }
 
     setStarfield(enabled) {
       this.starfieldEnabled = !!enabled;
-      this._ensureLoop();
+      if (this._isActive()) this._ensureLoop();
+      else this._stopAndClear();
     }
 
     setAmbientFireworks(enabled) {
       this.ambientFireworks = !!enabled;
+      try { localStorage.setItem("party_fx_ambient", this.ambientFireworks ? "1" : "0"); } catch (_e) {}
+      this.nextAmbientAt = performance.now() + 600;
+      if (this._isActive()) this._ensureLoop();
+      else this._stopAndClear();
+    }
+
+    _stopAndClear() {
+      if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+      if (this.ctx) {
+        this.ctx.globalAlpha = 1;
+        this.ctx.globalCompositeOperation = "source-over";
+        this.ctx.clearRect(0, 0, this.width, this.height);
+      }
     }
 
     _pushParticle(p) {
@@ -307,6 +333,8 @@
       this.particles = [];
       this.rings = [];
       this.pending = [];
+      if (this._isActive()) this._ensureLoop();
+      else this._stopAndClear();
     }
 
     _drawAmbient(now, dt) {
@@ -338,7 +366,7 @@
 
       // Occasional distant fireworks in the hall
       if (this.ambientFireworks && now >= this.nextAmbientAt) {
-        this.nextAmbientAt = now + 2400 + Math.random() * 3600;
+        this.nextAmbientAt = now + 1900 + Math.random() * 3000;
         const fx = this.width * (0.12 + Math.random() * 0.76);
         const fy = this.height * (0.12 + Math.random() * 0.38);
         const palettes = [
@@ -348,7 +376,7 @@
           ["#fae09b", "#ffd166", "#ff8fa3"],
         ];
         const palette = palettes[Math.floor(Math.random() * palettes.length)];
-        this.burst(fx, fy, palette, 54 + Math.floor(Math.random() * 26));
+        this.burst(fx, fy, palette, 42 + Math.floor(Math.random() * 18));
         this.rings.push({
           x: fx,
           y: fy,
@@ -406,8 +434,8 @@
       }
 
       ctx.globalCompositeOperation = "lighter";
-      this._drawStarfield(now);
-      this._drawAmbient(now, dt);
+      if (this.starfieldEnabled) this._drawStarfield(now);
+      if (this.ambientFireworks) this._drawAmbient(now, dt);
 
       // Shockwave rings
       const aliveRings = [];
@@ -512,7 +540,12 @@
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "source-over";
 
-      this.rafId = requestAnimationFrame(this._boundTick);
+      if (this._isActive()) {
+        this.rafId = requestAnimationFrame(this._boundTick);
+      } else {
+        this.rafId = null;
+        ctx.clearRect(0, 0, this.width, this.height);
+      }
     }
   }
 

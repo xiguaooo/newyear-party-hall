@@ -111,6 +111,8 @@ pub fn resolve_default_config_dir() -> PathBuf {
         .unwrap_or_else(|_| PathBuf::from("config"))
 }
 
+pub const PORTABLE_CONFIG_MARKER: &str = ".portable-config";
+
 fn resolve_startup_dir(default_dir: &Path, pointer_path: Option<&Path>) -> PathBuf {
     if let Ok(env_dir) = std::env::var("NEWYEAR_PARTY_CONFIG_DIR") {
         let trimmed = env_dir.trim();
@@ -118,11 +120,19 @@ fn resolve_startup_dir(default_dir: &Path, pointer_path: Option<&Path>) -> PathB
             return absolutize(Path::new(trimmed));
         }
     }
+    // Portable USB bundles carry a marker next to their config JSON files so a
+    // config-tool pointer saved on another computer can never hijack the bundle.
+    if default_dir.join(PORTABLE_CONFIG_MARKER).is_file() {
+        return absolutize(default_dir);
+    }
     if let Some(pointer) = pointer_path {
         if let Ok(raw) = fs::read_to_string(pointer) {
             let trimmed = raw.trim();
             if !trimmed.is_empty() {
-                return absolutize(Path::new(trimmed));
+                let pointed = absolutize(Path::new(trimmed));
+                if pointed.is_dir() {
+                    return pointed;
+                }
             }
         }
     }
@@ -727,4 +737,40 @@ pub fn pick_random_member_in_dir(
         member,
         roster: stored.roster,
     })
+}
+
+#[cfg(test)]
+mod portable_pointer_tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_root(tag: &str) -> PathBuf {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("party-{tag}-{}-{stamp}", std::process::id()))
+    }
+
+    #[test]
+    fn portable_marker_beats_saved_pointer_and_stale_pointer_is_ignored() {
+        let root = temp_root("portable");
+        let bundle_cfg = root.join("usb").join("config");
+        let other_cfg = root.join("other-config");
+        fs::create_dir_all(&bundle_cfg).unwrap();
+        fs::create_dir_all(&other_cfg).unwrap();
+        let pointer = root.join("target.json");
+        fs::write(&pointer, other_cfg.to_string_lossy().as_bytes()).unwrap();
+
+        assert_eq!(resolve_startup_dir(&bundle_cfg, Some(&pointer)), absolutize(&other_cfg));
+
+        fs::write(bundle_cfg.join(PORTABLE_CONFIG_MARKER), b"portable").unwrap();
+        assert_eq!(resolve_startup_dir(&bundle_cfg, Some(&pointer)), absolutize(&bundle_cfg));
+
+        fs::remove_file(bundle_cfg.join(PORTABLE_CONFIG_MARKER)).unwrap();
+        fs::write(&pointer, root.join("missing-drive").to_string_lossy().as_bytes()).unwrap();
+        assert_eq!(resolve_startup_dir(&bundle_cfg, Some(&pointer)), absolutize(&bundle_cfg));
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
